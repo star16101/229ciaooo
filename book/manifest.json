@@ -1,1 +1,1 @@
-{"name":"我的書架","short_name":"我的書架","start_url":"/book/","scope":"/book/","display":"standalone","background_color":"#f3f1ec","theme_color":"#f3f1ec","icons":[{"src":"/book/icon.png","sizes":"180x180","type":"image/png"}]}
+{"name":"電子筆記","short_name":"電子筆記","start_url":"/book/","scope":"/book/","display":"standalone","background_color":"#f3f1ec","theme_color":"#f3f1ec","icons":[{"src":"/book/icon.png","sizes":"180x180","type":"image/png"}]}
