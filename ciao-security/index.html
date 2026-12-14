@@ -1592,6 +1592,7 @@ function renderCoverageTotal(list){
   const line = m=>`<div class="item-line"><div class="label">${esc(m.category)}</div><span class="amount">${esc(covValueText(origByLabel[m.category]||m.category, m.content))}</span></div>`;
   return `<div class="card total-card">
     ${[...buckets.entries()].filter(([,arr])=>arr.length).map(([g,arr])=>{ if(g==='癌症'){ const o=['罹患','住院','手術','放化療','門診']; arr.sort((a,b)=>o.findIndex(k=>a.category.includes(k))-o.findIndex(k=>b.category.includes(k))); return `<div class="cov-group"><span class="cov-group-bar"></span>癌症治療</div>${arr.map(line).join('')}`; } if(g==='一次金'){ arr.sort((a,b)=>(/重大傷病/.test(b.category)?1:0)-(/重大傷病/.test(a.category)?1:0)); } return `<div class="cov-group"><span class="cov-group-bar"></span>${g}</div>${arr.map(line).join('')}`; }).join('')}
+    ${(()=>{ const ag=ageFromBirthday(gapSubject()); return (ag!=null && ag<=16 && merged.some(m=>/身故/.test(m.category))) ? `<div class="hint minor-note" style="margin-top:12px;line-height:1.7;color:#B8801A;font-weight:700;">📌 16 歲以下身故保障依法規上限為 69 萬：身故保障（含意外身故）加總超過 69 萬，最多仍只賠 69 萬。</div>` : ''; })()}
     <div class="hint" style="margin-top:12px;line-height:1.7;">「最高」表示非一次性給付（如實支實付、手術、醫療限額），依實際住院或醫療狀況給付，以此為上限。</div>
   </div>`;
 }
