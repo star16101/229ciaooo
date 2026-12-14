@@ -706,6 +706,7 @@
   .tag.deduct-tag{background:rgba(95,123,138,.16)!important;color:#475F6D!important;font-weight:700;border:1px solid rgba(95,123,138,.3);}
   .tag.holder-tag{background:rgba(95,123,138,.14)!important;color:#475F6D!important;font-weight:700;}
   .hint.minor-note,.total-card .hint.minor-note{color:#B8801A!important;font-weight:700!important;}
+  #life-card{scroll-margin-top:96px;}
   .tag.age-tag{font-weight:700;border:1px solid transparent;}
   .tag.age-tag.over{background:rgba(182,106,106,.16)!important;color:#B66A6A!important;border-color:rgba(182,106,106,.35);}
   .tag.age-tag.soon{background:rgba(240,185,70,.22)!important;color:#B8801A!important;border-color:rgba(240,185,70,.4);}
@@ -1392,6 +1393,23 @@ async function sendLifeMessage(g, btn){
   const { data } = await sb.from('ins_messages').select('*').eq('client_id', state.activeClientId).order('created_at',{ascending:false});
   state.myMessages = data || [];
   btn.textContent = '已通知業務，會盡快與你聯絡 ✓';
+}
+async function notifyLifeDone(g, a, need){
+  try{
+    if(!state.myClient || !state.activeClientId) return;
+    const sig = JSON.stringify([a.fam, a.fam==='yes'?a.role:null, a.inc, a.debt]);
+    const sk = 'lifesent_'+lifeKey();
+    let last=null; try{ last=localStorage.getItem(sk); }catch(e){}
+    if(last===sig) return;
+    try{ localStorage.setItem(sk, sig); }catch(e){}
+    const _who = state.viewingId ? ((state.family||[]).find(f=>f.related_id===state.viewingId)||{}).related : null;
+    const fam = a.fam==='no' ? '沒有家庭' : '有家庭，'+(a.role==='main'?'主要經濟來源':a.role==='share'?'與家人一起分擔':'非主要經濟來源');
+    const content = `【身價評估完成】${_who?`（關於家人 ${_who.name}）`:''}我剛做完身價評估：${fam}，年收入約 ${LIFE_INCOME[a.inc][0]}，負債 ${LIFE_DEBT[a.debt][0]}。建議壽險約 ${need} 萬，目前疾病身故保障約 ${gapFmt(g.have)}。`;
+    const { error } = await sb.from('ins_messages').insert({ client_id: state.activeClientId, content });
+    if(error){ try{ localStorage.removeItem(sk); }catch(e){} return; }
+    const { data } = await sb.from('ins_messages').select('*').eq('client_id', state.activeClientId).order('created_at',{ascending:false});
+    state.myMessages = data || [];
+  }catch(e){}
 }
 async function sendGapMessage(missing, btn){
   if(!missing.length) return;
@@ -3144,7 +3162,7 @@ function renderClientHome(){
           <div class="hs-line">涵蓋 ${gaps.done} / ${gaps.total} 類</div>
           <div class="hs-btns">
             <button class="mini-btn" id="open-message">留言</button>
-            <button class="mini-btn" id="open-games">遊戲</button>
+            <button class="mini-btn" id="open-life">計算身價</button>
           </div>
         </div>
       </div>
@@ -3169,7 +3187,10 @@ function renderClientHome(){
   document.getElementById('logout').onclick = logout;
   document.getElementById('open-message').onclick = openMessageModal;
   document.getElementById('open-referral').onclick = openReferralShareModal;
-  document.getElementById('open-games').onclick = openGamesMenu;
+  document.getElementById('open-life').onclick = ()=>{
+    state.clientTabSet=true; state.clientTab='gap'; render();
+    setTimeout(()=>{ const c=document.getElementById('life-card'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); else window.scrollTo(0,0); },60);
+  };
   app.querySelectorAll('[data-fam]').forEach(el=>el.onclick=()=>switchViewing(el.dataset.fam));
   app.querySelectorAll('[data-ins]').forEach(el=>el.onclick=()=>{ state.insurerFilter=el.dataset.ins; render(); });
   app.querySelectorAll('[data-ctab]').forEach(el=>el.onclick=()=>{ state.clientTabSet=true; state.clientTab=el.dataset.ctab; render(); window.scrollTo(0,0); });
@@ -3193,7 +3214,9 @@ function renderClientHome(){
   app.querySelectorAll('[data-lq]').forEach(el=>el.onclick=()=>{
     const a = lifeAnswers()||{}; const k=el.dataset.lq, v=el.dataset.v;
     a[k] = (k==='fam'||k==='role') ? v : parseInt(v,10);
-    lifeSave(a); render();
+    lifeSave(a);
+    const _need = lifeNeed(a); if(_need!=null && lifeItem) notifyLifeDone(lifeItem, a, _need);
+    render();
   });
   app.querySelectorAll('[data-band]').forEach(el=>el.onclick=()=>{ try{ localStorage.setItem(bandKey(), el.dataset.band); }catch(e){} render(); });
   const lr = document.getElementById('life-reset'); if(lr) lr.onclick=()=>{ lifeSave({}); render(); };
