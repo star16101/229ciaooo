@@ -215,7 +215,7 @@ body.sorting .dock button.sortb{background:var(--gold2)}
   <div id="cats"></div>
   <div class="card" id="schedCard">
     <div class="cat-head"><div class="cat-bar" style="--c:#D2913B"></div>
-      <div><div class="cat-name">⛏ 定期定額排程</div><div class="cat-sub">到期日自動幫你把單位數加上去</div></div></div>
+      <div><div class="cat-name">⛏ 自動入帳排程</div><div class="cat-sub">定期定額、保費、配息，到期自動記</div></div></div>
     <div class="sched" id="sched"></div>
   </div>
 </div>
@@ -402,6 +402,12 @@ function migrate(){
       }
     });
     S.m6 = 1;
+  }
+  if (!S.m8){
+    const pe = S.items.find(i => /私募/.test(i.name) && !i.div);
+    const sin = S.items.find(i => i.kind === 'cash' && grp(i.group)?.cat === 'cash' && (i.bank === 'b_sinopac' || /永豐/.test(i.name)));
+    if (pe) pe.div = {on:true, amount:6000, ccy:'TWD', freq:'monthly', days:[15], month:1, day:1, to: sin ? sin.id : '', skipWeekend:false, last:'2026-12-15', total:0};
+    S.m8 = 1;
   }
   if (!S.m7){
     if (!S.groups.some(g => g.id === 'g_recv_bare')){
@@ -666,6 +672,18 @@ async function runDCA(){
         done.push(`${it.name} ${md(d)}`);
       }
     }
+    for (const it of S.items){
+      const q = it.div; if (!q || !q.on || !(num(q.amount) > 0)) continue;
+      const dates = planDates(q, q.last || addDays(t, -1), t).slice(0, 36);
+      for (const d of dates){
+        const rec = {id:uid(), date:d, amount:num(q.amount), ccy:q.ccy || 'TWD'};
+        const acc = q.to ? itm(q.to) : null;
+        if (acc && acc.kind === 'cash'){ const add = rec.amount * fx(rec.ccy) / fx(acc.ccy); acc.amount = +(num(acc.amount) + add).toFixed(2); rec.added = add; rec.toName = acc.name; rec.to = acc.id; }
+        (it.divLog = it.divLog || []).unshift(rec);
+        q.total = num(q.total) + rec.amount; q.last = d;
+        done.push(`${it.name} 配息 ${md(d)}`);
+      }
+    }
   } finally { dcaBusy = false; }
   if (done.length){ save(); toast(`⛏ 自動入帳 ${done.length} 筆：${done.slice(0,3).join('、')}${done.length > 3 ? '…' : ''}`); burst(10); }
 }
@@ -696,6 +714,13 @@ async function execDCA(it, d){
   p.last = d;
   return true;
 }
+function undoDiv(it, recId){
+  const i = (it.divLog || []).findIndex(r => r.id === recId); if (i < 0) return;
+  const r = it.divLog[i];
+  if (r.to && r.added){ const acc = itm(r.to); if (acc) acc.amount = +(num(acc.amount) - r.added).toFixed(2); }
+  if (it.div) it.div.total = Math.max(0, num(it.div.total) - num(r.amount));
+  it.divLog.splice(i, 1);
+}
 function undoRec(it, recId){
   const i = (it.log || []).findIndex(r => r.id === recId); if (i < 0) return;
   const r = it.log[i];
@@ -711,6 +736,10 @@ function upcoming(days=45){
     const p = it.dca; if (!p || !p.on) continue;
     const left = p.maxTimes ? Math.max(0, p.maxTimes - (p.done || 0)) : 99;
     planDates(p, p.last || addDays(t, -1), end).slice(0, left).forEach(d => out.push({d, it}));
+  }
+  for (const it of S.items){
+    const q = it.div; if (!q || !q.on) continue;
+    planDates(q, q.last || addDays(t, -1), end).forEach(d => out.push({d, it, div:true}));
   }
   return out.sort((a, b) => a.d.localeCompare(b.d));
 }
@@ -732,7 +761,7 @@ function itemRow(it, color, arrows='', showBank=true){
   const b = it.bank ? bank(it.bank) : null;
   return `<${sorting ? 'div' : 'button'} class="item" ${sorting ? '' : `data-item="${it.id}"`}>
     <span class="badge" style="--c:${color}">${b && it.kind === 'cash' ? esc(bankShort(b)) : badgeText(it)}</span>
-    <span class="it-main"><span class="it-name">${esc(it.name)}${it.dca?.on ? `<span class="dca-pill">${it.ins ? '自動記' : '定額'}</span>` : ''}${it.excluded ? '<span class="tag">不統計</span>' : ''}</span>
+    <span class="it-main"><span class="it-name">${esc(it.name)}${it.dca?.on ? `<span class="dca-pill">${it.ins ? '自動記' : '定額'}</span>` : ''}${it.div?.on ? `<span class="dca-pill" style="background:#F3DCD3;color:#A2493C">${it.div.freq === 'yearly' ? '年配' : '月配'}</span>` : ''}${it.excluded ? '<span class="tag">不統計</span>' : ''}</span>
     <span class="it-meta num">${itemMeta(it)}</span></span>
     <span class="it-right"><div class="it-val num">${money(v)}</div>
     ${pct !== null && Math.abs(pct) > 0.0001 ? `<div class="it-chg num ${signCls(ch)}"><span class="amt">${sgn(ch)}${fmt(Math.abs(ch))}</span> (${pct > 0 ? '+' : ''}${pct.toFixed(2)}%)</div>` : ''}</span>
@@ -921,8 +950,13 @@ function render(){
 
   // schedule
   const up = upcoming(45);
-  $('#sched').innerHTML = up.length ? up.slice(0, 12).map(({d, it}) => {
+  $('#sched').innerHTML = up.length ? up.slice(0, 12).map(({d, it, div}) => {
     const wd = '日一二三四五六'[new Date(d + 'T00:00:00Z').getUTCDay()];
+    if (div){ const to = it.div.to ? itm(it.div.to) : null;
+      return `<div class="sched-row"><div class="sdate"><b>${md(d)}</b><span>週${wd}${d === today() ? '・今天' : ''}</span></div>
+      <div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">💰 ${esc(it.name)} 配息</div>
+      <div style="font-size:12px;color:var(--sub)">${to ? '匯入 ' + esc(to.name) : '只記錄，不入帳戶'}</div></div>
+      <div class="num" style="font-weight:600;color:var(--up)">+${it.div.ccy || 'TWD'} <span class="amt">${fmt(num(it.div.amount))}</span></div></div>`; }
     const fromAcc = it.dca.from ? itm(it.dca.from) : null;
     return `<div class="sched-row"><div class="sdate"><b>${md(d)}</b><span>週${wd}${d === today() ? '・今天' : ''}</span></div>
       <div style="flex:1;min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(it.name)}</div>
@@ -1011,6 +1045,29 @@ function editItem(id, newGroup, preset){
       </div>
       <div class="hint">到了扣款日，打開 App 就會自動：${priced ? '用當天價格換算單位數加進持有' : '把金額加進去（例如保費、存款）'}${priced ? '，有選扣款帳戶就同時扣掉現金' : ''}。錯過的日期也會補記，單位數可以在下面紀錄裡改成對帳單的實際數字。</div>`}
 
+      ${(() => { const q = it.div || {on:false, amount:'', ccy:it.ccy || 'TWD', freq:'monthly', days:[], month:1, day:1, to:'', total:0};
+        const nd = q.on ? planDates(q, q.last || addDays(today(), -1), addDays(today(), 400)).slice(0, 3).map(md).join('、') : '';
+        return `<div class="sec-t">💰 配息／利息</div>
+      <div class="fld">
+        <div class="row"><label>有配息</label>${num(q.total) ? `<span style="flex:1;text-align:right;font-size:13px;color:var(--sub)">累計已領 ${q.ccy || 'TWD'} ${fmt(num(q.total))}</span>` : '<span style="flex:1"></span>'}${sw('v_on', q.on)}</div>
+        <div id="v_box" style="${q.on ? '' : 'display:none'}">
+          <div class="row"><label>每次金額</label><input type="number" inputmode="decimal" id="v_amt" value="${num(q.amount) || ''}" placeholder="例：6000"></div>
+          <div class="row"><label>幣別</label>${ccySel('v_ccy', q.ccy || 'TWD')}</div>
+          <div class="seg" id="v_freq"><button data-f="monthly" class="${q.freq !== 'yearly' ? 'on' : ''}">每月</button><button data-f="yearly" class="${q.freq === 'yearly' ? 'on' : ''}">每年</button></div>
+          <div class="row" id="v_days_row" style="${q.freq === 'yearly' ? 'display:none' : ''}"><label>入帳日</label><input type="text" id="v_days" value="${(q.days || []).join(', ')}" placeholder="例：15"></div>
+          <div class="row" id="v_year_row" style="${q.freq === 'yearly' ? '' : 'display:none'}"><label>每年</label><input type="number" id="v_month" value="${q.month || 1}" style="max-width:60px"> 月 <input type="number" id="v_day" value="${q.day || 1}" style="max-width:60px"> 日</div>
+          <div class="row"><label>匯入帳戶</label><select id="v_to"><option value="">不入帳戶（只記錄）</option>${cashAccs.map(a => `<option value="${a.id}" ${a.id === q.to ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</select></div>
+          <div class="row"><label>開始日</label><input type="date" id="v_start" value="${q.last ? addDays(q.last, 1) : today()}"></div>
+          ${nd ? `<div class="hint" style="margin:8px 0">接下來：${nd}</div>` : ''}
+        </div>
+      </div>
+      <div class="hint">到了入帳日，打開 App 會自動把配息加進你選的帳戶，並記在下面的配息紀錄。錯過的日期也會補記。</div>
+      ${(it.divLog || []).length ? `<div class="sec-t">配息紀錄</div><div class="fld">${it.divLog.slice(0, 40).map(r => `
+        <div class="log"><span class="ld">${r.date.slice(2).replace(/-/g, '/')}</span>
+        <span class="lt">${r.ccy} ${fmt(r.amount)}${r.toName ? `<br><span style="color:var(--sub);font-size:11px">匯入 ${esc(r.toName)}</span>` : ''}</span>
+        <span class="num" style="color:var(--up)">+${fmt(r.amount)}</span>
+        <button class="mini" data-vundo="${r.id}" title="撤銷">↺</button></div>`).join('')}</div>` : ''}`; })()}
+
       ${(it.log || []).length ? `<div class="sec-t">入帳紀錄</div><div class="fld">${it.log.slice(0, 40).map(r => `
         <div class="log"><span class="ld">${r.date.slice(2).replace(/-/g, '/')}</span>
         <span class="lt">${r.ccy} ${fmt(r.amount)}${r.price ? ` @${fmtP(r.price)}` : ''}${r.fromName ? `<br><span style="color:var(--sub);font-size:11px">扣 ${esc(r.fromName)}</span>` : ''}</span>
@@ -1038,6 +1095,19 @@ function editItem(id, newGroup, preset){
       if (sym !== it.symbol) { it.market = undefined; it.prev = 0; it.yfSym = undefined; it.yfIsin = undefined; }
       it.symbol = sym; it.units = num($('#f_units').value); it.price = num($('#f_price').value);
       if (!it.prev) it.prev = it.price;
+    }
+    if ($('#v_on')){
+      const q = it.div || {total:0};
+      q.on = $('#v_on').checked;
+      q.amount = num($('#v_amt').value); q.ccy = $('#v_ccy').value; q.to = $('#v_to').value;
+      q.freq = $('#v_freq .on')?.dataset.f || 'monthly';
+      q.days = $('#v_days').value.split(/[^0-9]+/).map(Number).filter(n => n >= 1 && n <= 31);
+      q.month = Math.min(12, Math.max(1, num($('#v_month').value) || 1)); q.day = Math.min(31, Math.max(1, num($('#v_day').value) || 1));
+      q.skipWeekend = false;
+      q.last = addDays($('#v_start').value || today(), -1);
+      if (q.on && !q.amount) { toast('請填每次配息金額'); return false; }
+      if (q.on && q.freq !== 'yearly' && !q.days.length) { toast('請填入帳日，例如 15'); return false; }
+      it.div = q;
     }
     if ($('#i_years')){
       const I = {years:num($('#i_years').value), paid:num($('#i_paid').value), premium:num($('#i_prem').value),
@@ -1097,6 +1167,11 @@ function editItem(id, newGroup, preset){
       if (it.kind !== 'cash' && it.symbol){ last[it.kind] = 0; refresh(); }
     };
     if ($('#f_del')) $('#f_del').onclick = () => confirmBox(`確定刪除「${esc(it.name)}」？`, () => { S.items = S.items.filter(x => x.id !== it.id); save(); closeSheet(); render(); });
+    if ($('#v_on')) $('#v_on').onchange = e => { $('#v_box').style.display = e.target.checked ? '' : 'none'; };
+    if ($('#v_freq')) $('#v_freq').onclick = e => { const b = e.target.closest('button'); if (!b) return; [...$('#v_freq').children].forEach(x => x.classList.toggle('on', x === b)); const y = b.dataset.f === 'yearly'; $('#v_days_row').style.display = y ? 'none' : ''; $('#v_year_row').style.display = y ? '' : 'none'; };
+    $('#sheet').querySelectorAll('[data-vundo]').forEach(b => b.onclick = () => {
+      confirmBox('撤銷這筆配息？（匯入帳戶的金額會扣回來）', () => { const real = itm(it.id); undoDiv(real, b.dataset.vundo); save(); render(); editItem(it.id); });
+    });
     $('#sheet').querySelectorAll('[data-undo]').forEach(b => b.onclick = () => {
       confirmBox('撤銷這筆自動入帳？（單位數跟扣款都會還原）', () => {
         const real = itm(it.id); undoRec(real, b.dataset.undo); save(); render(); editItem(it.id);
