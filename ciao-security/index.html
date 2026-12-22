@@ -1917,16 +1917,16 @@ function renderAdminHome(){
       </div>
 
       <div class="section-title">保障規劃建議範本</div>
-      <a class="promo-card" href="baby/?m=1" style="margin:0 0 14px;">
-        <div class="promo-ico">🍼</div>
-        <div class="promo-txt"><div class="promo-t">新生兒</div><div class="promo-s">0～14 歲，選性別年齡就能傳給客戶</div></div>
-        <div class="chevron">›</div>
-      </a>
-      <a class="promo-card" href="adult/?m=1" style="margin:0 0 22px;">
-        <div class="promo-ico">🧑🏻</div>
-        <div class="promo-txt"><div class="promo-t">成人版</div><div class="promo-s">20～45 歲，選性別年齡就能傳給客戶</div></div>
-        <div class="chevron">›</div>
-      </a>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 22px;">
+        <a class="promo-card" href="baby/?m=1" style="margin:0;padding:12px 14px;gap:10px;">
+          <div class="promo-ico" style="width:40px;height:40px;font-size:20px;flex:0 0 40px;">🍼</div>
+          <div class="promo-txt"><div class="promo-t" style="white-space:nowrap;">新生兒</div><div class="promo-s" style="white-space:nowrap;">0～14 歲</div></div>
+        </a>
+        <a class="promo-card" href="adult/?m=1" style="margin:0;padding:12px 14px;gap:10px;">
+          <div class="promo-ico" style="width:40px;height:40px;font-size:20px;flex:0 0 40px;">🧑🏻</div>
+          <div class="promo-txt"><div class="promo-t" style="white-space:nowrap;">成人版</div><div class="promo-s" style="white-space:nowrap;">20～45 歲</div></div>
+        </a>
+      </div>
 
       <div class="section-title">客戶名單・共 ${state.clients.length} 位</div>
       <div class="chip-row">${[['','全部'],['客戶','客戶'],['檢視中','檢視中']].map(([v,l])=>`<button class="chip ${stf===v?'active':''}" data-stf="${v}">${l}<small>${v?state.clients.filter(c=>(c.status||'客戶')===v).length:state.clients.length}</small></button>`).join('')}</div>
