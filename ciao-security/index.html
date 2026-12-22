@@ -1916,6 +1916,13 @@ function renderAdminHome(){
         </div>
       </div>
 
+      <div class="section-title">保障規劃建議範本</div>
+      <a class="promo-card" href="baby/?m=1" style="margin:0 0 22px;">
+        <div class="promo-ico">🍼</div>
+        <div class="promo-txt"><div class="promo-t">新生兒</div><div class="promo-s">規劃表、保費、投保指南，一鍵分享</div></div>
+        <div class="chevron">›</div>
+      </a>
+
       <div class="section-title">客戶名單・共 ${state.clients.length} 位</div>
       <div class="chip-row">${[['','全部'],['客戶','客戶'],['檢視中','檢視中']].map(([v,l])=>`<button class="chip ${stf===v?'active':''}" data-stf="${v}">${l}<small>${v?state.clients.filter(c=>(c.status||'客戶')===v).length:state.clients.length}</small></button>`).join('')}</div>
       ${surnames.length>1 ? `<div class="chip-row"><button class="chip ${!sf?'active':''}" data-sn="">全部</button>${surnames.map(n=>`<button class="chip ${sf===n?'active':''}" data-sn="${esc(n)}">${esc(n)}<small>${state.clients.filter(c=>surnameOf(c.name)===n).length}</small></button>`).join('')}</div>` : ''}
