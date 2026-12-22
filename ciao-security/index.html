@@ -1783,9 +1783,9 @@ function renderLogin(){
   if(adminLink) adminLink.onclick = ()=>{ state.view='admin-signup'; render(); };
 }
 
-function phoneToCreds(phone){
+function phoneToCreds(phone, mmdd){
   const digits = phone.replace(/\D/g,'');
-  return { email: digits + '@client.local', password: 'cw_' + digits };
+  return { email: digits + '@client.local', password: 'cw_' + digits + '_' + mmdd };
 }
 
 async function handleClientPhoneSubmit(e){
@@ -1794,7 +1794,9 @@ async function handleClientPhoneSubmit(e){
   const code = document.getElementById('c-code').value.trim().toUpperCase();
   if(!phone){ return; }
   state.clientPhoneCache = phone;
-  const { email, password } = phoneToCreds(phone);
+  const mmdd = document.getElementById('c-bd').value.replace(/\D/g,'');
+  if(!/^(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(mmdd)){ setMsg('error', '生日請輸入月日 4 碼，例如 2 月 29 日就輸入 0229'); return; }
+  const { email, password } = phoneToCreds(phone, mmdd);
   const btn = document.getElementById('client-phone-submit');
   btn.disabled = true; btn.textContent = '登入中…';
 
@@ -1803,12 +1805,12 @@ async function handleClientPhoneSubmit(e){
   if(!signInErr){ return; } // afterAuthChange 會自動導向
 
   btn.disabled = false; btn.textContent = '登入';
-  if(!code){ setMsg('error', '第一次使用，請輸入業務提供的邀請碼'); return; }
+  if(!code){ setMsg('error', '手機號碼或生日不對，請再確認一次。第一次使用請一起輸入邀請碼'); return; }
 
   // 第一次使用：用邀請碼開通
   btn.disabled = true; btn.textContent = '開通中…';
   const { error } = await sb.auth.signUp({ email, password, options:{ data:{ invite_code: code, display_name: '客戶' } } });
-  if(error){ btn.disabled = false; btn.textContent = '登入'; setMsg('error', '開通失敗，請確認邀請碼是否正確'); return; }
+  if(error){ btn.disabled = false; btn.textContent = '登入'; setMsg('error', '開通失敗，請確認生日和邀請碼是否正確，或聯絡蕎蕎'); return; }
   const { error: err2 } = await sb.auth.signInWithPassword({ email, password });
   btn.disabled = false; btn.textContent = '登入';
   if(err2){ setMsg('error', '開通成功，但自動登入失敗，請再按一次登入'); }
@@ -1826,8 +1828,9 @@ function clientPhoneFormHtml(){
   return `
     <form id="client-phone-form">
       <div class="field"><label>手機號碼</label><input id="c-phone" type="tel" inputmode="numeric" placeholder="0912345678" value="${esc(state.clientPhoneCache||'')}" required></div>
+      <div class="field"><label>生日月日 4 碼</label><input id="c-bd" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="例如 2 月 29 日 → 0229" required></div>
       <div class="field"><label>邀請碼</label><input id="c-code" autocapitalize="characters" autocomplete="off" placeholder="第一次使用才需要輸入"></div>
-      <div class="hint" style="margin-bottom:14px;">第一次使用請輸入業務提供的邀請碼，之後只要輸入手機號碼即可登入</div>
+      <div class="hint" style="margin-bottom:14px;">第一次使用請輸入業務提供的邀請碼，之後只要輸入手機號碼和生日就能登入</div>
       <button class="btn btn-primary" id="client-phone-submit" type="submit">登入</button>
     </form>
   `;
@@ -2361,7 +2364,7 @@ function openAddClientModal(){
   renderModal(`
     <div class="modal-title">新增客戶</div>
     <div class="field"><label>客戶姓名</label><input id="nc-name" placeholder="例如：陳小姐" required></div>
-    <div class="field"><label>生日（可之後再填）</label><input id="nc-bd" type="date"></div>
+    <div class="field"><label>生日（客戶登入會用到）</label><input id="nc-bd" type="date"></div>
     <div class="field"><label>狀態</label><select id="nc-st"><option value="客戶">客戶</option><option value="檢視中">檢視中（保單檢視，尚未成為客戶）</option></select></div>
     <button class="btn btn-primary" id="nc-save">建立</button>
   `);
@@ -2380,11 +2383,11 @@ function openAddClientModal(){
 
 function showInviteCode(client){
   const url = location.origin + location.pathname;
-  const msg = `【${client.name}】你的保障帳戶\n網址：${url}\n\n第一次登入：輸入手機號碼 → 輸入邀請碼 ${client.invite_code}\n\n📲 加入主畫面（像 App 一樣打開）\n① 用 Safari 開啟上面的網址\n② 點下方中間的「分享」按鈕（方框加向上箭頭）\n③ 往下滑，點「加入主畫面」\n④ 點右上角「新增」，桌面就會出現圖示\n（Android：Chrome 右上角 ⋮ →「加到主畫面」）`;
+  const msg = `【${client.name}】你的保障帳戶\n網址：${url}\n\n第一次登入：輸入手機號碼 → 生日月日 4 碼（例如 2 月 29 日就是 0229）→ 邀請碼 ${client.invite_code}\n\n📲 加入主畫面（像 App 一樣打開）\n① 用 Safari 開啟上面的網址\n② 點下方中間的「分享」按鈕（方框加向上箭頭）\n③ 往下滑，點「加入主畫面」\n④ 點右上角「新增」，桌面就會出現圖示\n（Android：Chrome 右上角 ⋮ →「加到主畫面」）`;
   renderModal(`
     <div class="modal-title">${esc(client.name)}・邀請碼已建立</div>
     <div class="invite-box">
-      請把以下網址與邀請碼提供給客戶，第一次登入時輸入手機號碼與邀請碼，即可自行設定帳號
+      請把以下網址與邀請碼提供給客戶，第一次登入時輸入手機號碼、生日月日 4 碼與邀請碼即可開通${client.birthday?'':'<br><b style="color:#A34960">這位客戶還沒填生日，請先補上，不然無法開通</b>'}
       <div class="inv-lab">系統網址</div>
       <div class="inv-row"><div class="inv-url">${esc(url)}</div><button class="inv-copy" data-copy="${esc(url)}">複製</button></div>
       <div class="inv-lab">邀請碼</div>
