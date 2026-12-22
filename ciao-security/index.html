@@ -1785,7 +1785,7 @@ function renderLogin(){
 
 function phoneToCreds(phone, mmdd){
   const digits = phone.replace(/\D/g,'');
-  return { email: digits + '@client.local', password: 'cw_' + digits + '_' + mmdd };
+  return { email: digits + '@client.local', password: 'cw_' + digits + (mmdd ? '_' + mmdd : '') };
 }
 
 async function handleClientPhoneSubmit(e){
@@ -1795,7 +1795,7 @@ async function handleClientPhoneSubmit(e){
   if(!phone){ return; }
   state.clientPhoneCache = phone;
   const mmdd = document.getElementById('c-bd').value.replace(/\D/g,'');
-  if(!/^(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(mmdd)){ setMsg('error', '生日請輸入月日 4 碼，例如 2 月 29 日就輸入 0229'); return; }
+  if((mmdd || code) && !/^(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(mmdd)){ setMsg('error', '生日請輸入月日 4 碼，例如 2 月 29 日就輸入 0229'); return; }
   const { email, password } = phoneToCreds(phone, mmdd);
   const btn = document.getElementById('client-phone-submit');
   btn.disabled = true; btn.textContent = '登入中…';
@@ -1803,9 +1803,11 @@ async function handleClientPhoneSubmit(e){
   // 先試著直接登入（已開通過的客戶）
   const { error: signInErr } = await sb.auth.signInWithPassword({ email, password });
   if(!signInErr){ return; } // afterAuthChange 會自動導向
+  // 早期開通的客戶只用手機號碼登入，就算多填了生日也讓他進得來
+  if(mmdd){ const { error: oldErr } = await sb.auth.signInWithPassword(phoneToCreds(phone)); if(!oldErr){ return; } }
 
   btn.disabled = false; btn.textContent = '登入';
-  if(!code){ setMsg('error', '手機號碼或生日不對，請再確認一次。第一次使用請一起輸入邀請碼'); return; }
+  if(!code){ setMsg('error', mmdd ? '手機號碼或生日不對，請再確認一次。第一次使用請一起輸入邀請碼' : '請再輸入生日月日 4 碼，例如 2 月 29 日就輸入 0229'); return; }
 
   // 第一次使用：用邀請碼開通
   btn.disabled = true; btn.textContent = '開通中…';
@@ -1828,9 +1830,9 @@ function clientPhoneFormHtml(){
   return `
     <form id="client-phone-form">
       <div class="field"><label>手機號碼</label><input id="c-phone" type="tel" inputmode="numeric" placeholder="0912345678" value="${esc(state.clientPhoneCache||'')}" required></div>
-      <div class="field"><label>生日月日 4 碼</label><input id="c-bd" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="例如 2 月 29 日 → 0229" required></div>
+      <div class="field"><label>生日月日 4 碼</label><input id="c-bd" type="tel" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="例如 2 月 29 日 → 0229"></div>
       <div class="field"><label>邀請碼</label><input id="c-code" autocapitalize="characters" autocomplete="off" placeholder="第一次使用才需要輸入"></div>
-      <div class="hint" style="margin-bottom:14px;">第一次使用請輸入業務提供的邀請碼，之後只要輸入手機號碼和生日就能登入</div>
+      <div class="hint" style="margin-bottom:14px;">第一次使用請一起輸入業務提供的邀請碼，之後用手機號碼和生日就能登入。已經開通的客戶，照原本的方式登入就好</div>
       <button class="btn btn-primary" id="client-phone-submit" type="submit">登入</button>
     </form>
   `;
