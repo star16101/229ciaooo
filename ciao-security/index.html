@@ -778,6 +778,9 @@ body.cv .icon-btn{background:#fff!important;border:1px solid #D9D5C6!important;b
 body.cv *:not(#zz){font-family:'Huninn',sans-serif!important;font-weight:400!important;}
 body.cv .tag-row{gap:5px!important;}
 body.cv .tag-row .tag{font-size:12px!important;padding:4px 8px!important;white-space:nowrap!important;}
+.insurer-line{display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
+.insurer-line .insurer{margin:0;}
+.insurer-line .tag{font-size:11px!important;padding:2px 8px!important;white-space:nowrap;}
 </style>
 </head>
 <body>
@@ -2702,15 +2705,13 @@ function renderPolicyCard(p, riders, editable, compact, coverageCount){
       <div class="pol-top">
         <div class="pol-badge">${polNo}</div>
         <div class="pol-main">
-          ${p.insurer ? `<div class="insurer">${esc(p.insurer)}</div>` : ''}
+          ${(p.insurer || polExpired(p) || rcptTags) ? `<div class="insurer-line">${p.insurer ? `<span class="insurer">${esc(p.insurer)}</span>` : ''}${polExpired(p) ? '<span class="tag expired-tag">繳費期滿</span>' : ''}${rcptTags}</div>` : ''}
           <div class="name">${esc(p.product_name)}</div>
         </div>
         <div class="pol-right">${editable ? `<span class="pol-act" data-edit-policy="${p.id}">✎</span><span class="pol-act del" data-del-policy="${p.id}">✕</span>` : (compact ? '<span class="chev">›</span>' : '')}</div>
       </div>
       <div class="tag-row">
-        ${polExpired(p) ? '<span class="tag expired-tag">繳費期滿</span>' : ''}
         ${ageTermTag(p.payment_term)}
-        ${rcptTags}
         ${statusWarn ? `<span class="tag" style="background:var(--danger-soft);color:var(--danger);">${esc(p.status)}</span>` : ''}
         ${p.policyholder ? `<span class="tag holder-tag">要保人 ${esc(p.policyholder)}</span>` : ''}
         ${p.effective_date ? `<span class="tag">投保日 ${esc(p.effective_date)}</span>` : ''}
