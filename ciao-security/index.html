@@ -3161,8 +3161,9 @@ function bindAnnouncements(){
 
 
 // ---------- 理賠試算 ----------
-function claimCaps(){
-  const sum = re => state.coverage.reduce((a,c)=>{
+function claimCaps(pid){
+  const rows = pid ? state.coverage.filter(c=>c.policy_id===pid) : state.coverage;
+  const sum = re => rows.reduce((a,c)=>{
     if(!re.test(String(c.category||''))) return a;
     const pa = parseAmount(String(c.content||'').replace(/^最高\s*/,'').replace(/\s+/g,''));
     return a + (pa ? (pa.unit==='萬' ? pa.n*10000 : pa.n) : 0);
@@ -3171,10 +3172,23 @@ function claimCaps(){
            opMisc:sum(/門診手術雜費/), accMed:sum(/意外醫療限額/), accDay:sum(/意外住院增額/) };
 }
 const fmtN = n => Math.round(n).toLocaleString('en-US');
+function claimPolicyList(){
+  // 有實支類給付的保單：各家依自己的限額與收據（正本／副本）分別理賠
+  const out = [];
+  state.policies.forEach(p=>{
+    const k = claimCaps(p.id);
+    if(!(k.roomR||k.misc||k.opMisc||k.accMed)) return;
+    const rc = (state.coverage.filter(c=>c.policy_id===p.id).map(c=>String(c.source||'').match(/[(（](正本|副本)[)）]\s*$/)).find(Boolean)||[])[1] || '';
+    out.push({ p, k, rc });
+  });
+  return out;
+}
 function claimResultHtml(){
   const k = claimCaps(), v = state.claim || {};
   const d=+v.d||0, e=+v.e||0, o=+v.o||0, da=+v.da||0, ea=+v.ea||0;
   const none = '<span style="color:var(--ink-soft)">保單沒有這項</span>';
+  const pl = claimPolicyList();
+  const nm = x => `${esc(x.p.insurer||'')}${x.rc?`（${x.rc}）`:''}`;
   const sec = (title, rows, hints) => {
     const total = rows.reduce((a,r)=>a+r[1],0);
     return `<div class="card claim-res"><div class="gd-title">${title}</div>
@@ -3183,23 +3197,21 @@ function claimResultHtml(){
       ${hints.map(h=>`<div class="hint" style="margin-top:8px;">${h}</div>`).join('')}</div>`;
   };
   let out = '';
-  // 疾病
   if(d>0 || e>0 || o>0){
     const rows=[], hints=[];
     if(d>0){
       rows.push([`住院日額（病房費＋住院補貼）× ${d} 天`, (k.room+k.allow)*d]);
-      if(e>0){ const lim=k.roomR*d+k.misc; rows.push([`住院實支實付（自費 ${fmtN(e)} 元，保單上限 ${fmtN(lim)} 元）`, Math.min(e,lim)]); }
+      if(e>0) pl.forEach(x=>{ const lim=x.k.roomR*d+x.k.misc; if(lim>0) rows.push([`住院實支實付・${nm(x)}（上限 ${fmtN(lim)} 元）`, Math.min(e,lim)]); });
     } else if(e>0){ hints.push('有填住院自費費用，請再填「住院天數」才能試算住院理賠。'); }
-    if(o>0) rows.push([`門診手術雜費（自費 ${fmtN(o)} 元，保單上限 ${fmtN(k.opMisc)} 元）`, Math.min(o,k.opMisc)]);
+    if(o>0) pl.forEach(x=>{ if(x.k.opMisc>0) rows.push([`門診手術雜費・${nm(x)}（上限 ${fmtN(x.k.opMisc)} 元）`, Math.min(o,x.k.opMisc)]); });
     if(rows.length) out += sec('一般疾病・試算結果', rows, hints);
     else if(hints.length) out += `<div class="hint">${hints[0]}</div>`;
   }
-  // 意外
   if(da>0 || ea>0){
     const rows=[], hints=[];
     if(da>0) rows.push([`住院日額（病房費＋住院補貼＋意外住院增額）× ${da} 天`, (k.room+k.allow+k.accDay)*da]);
-    if(ea>0){ const lim=k.accMed+(da>0?k.roomR*da+k.misc:0); rows.push([`意外醫療／住院實支（自費 ${fmtN(ea)} 元，保單上限 ${fmtN(lim)} 元）`, Math.min(ea,lim)]); }
-    out += sec('意外・試算結果', rows, hints);
+    if(ea>0) pl.forEach(x=>{ const lim=x.k.accMed+(da>0?x.k.roomR*da+x.k.misc:0); if(lim>0) rows.push([`意外醫療／住院實支・${nm(x)}（上限 ${fmtN(lim)} 元）`, Math.min(ea,lim)]); });
+    if(rows.length) out += sec('意外・試算結果', rows, hints);
   }
   if(!out) out = `<div class="hint" style="line-height:1.7;">在上面填入天數與花費，這裡就會顯示試算結果。</div>`;
   return out;
@@ -3224,7 +3236,7 @@ function claimCalcHtml(){
     </div>
     <div id="claim-result">${claimResultHtml()}</div>
     <div class="hint" style="margin-top:12px;line-height:1.8;">
-      ・住院實支實付：多張保單加總後，不會超過您實際花費，且需要收據正本／副本。<br>
+      ・實支實付：每一張保單依各自的上限、用收據正本或副本分別申請理賠，請記得向醫院多要一份收據正本／副本。<br>
       ・未計入自負額、等待期、除外責任，以及手術、重大傷病、癌症等其他給付。<br>
       ・以上都是估算，實際請跟業務確認，或以保險公司核定為準。</div>`;
 }
