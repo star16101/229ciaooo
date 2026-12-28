@@ -3168,7 +3168,7 @@ function claimCaps(pid){
     const pa = parseAmount(String(c.content||'').replace(/^最高\s*/,'').replace(/\s+/g,''));
     return a + (pa ? (pa.unit==='萬' ? pa.n*10000 : pa.n) : 0);
   },0);
-  return { room:sum(/^病房費.*日額/), allow:sum(/住院補貼/), roomR:sum(/^病房費.*實支/), misc:sum(/住院雜費/),
+  return { room:sum(/^病房費.*日額/), allow:sum(/^住院補貼/), roomR:sum(/^病房費.*實支/), misc:sum(/住院雜費/),
            opMisc:sum(/門診手術雜費/), accMed:sum(/意外醫療限額/), accDay:sum(/意外住院增額/) };
 }
 const fmtN = n => Math.round(n).toLocaleString('en-US');
