@@ -834,6 +834,26 @@ body.cv-client #fs-ctl{display:flex;}
 #fs-ctl .fs-s{font-size:14px;}
 #fs-ctl .fs-l{font-size:22px;}
 #fs-ctl .fs-sep{width:1px;align-self:stretch;background:#E4E1D6;}
+
+/* ===== 兩個圈圈：醫療完整度 / 壽險完整度 ===== */
+body.cv .hero2{background:#fff;border:1px solid #E4E1D6;border-radius:28px;padding:18px 14px 16px;box-shadow:0 1px 2px rgba(40,36,20,.05);margin-bottom:14px;}
+body.cv .h2-top{display:flex;justify-content:space-between;align-items:baseline;padding:0 6px 10px;}
+body.cv .h2-top .hs-cap{font-size:12px;color:#6B6A63;letter-spacing:.1em;}
+body.cv .h2-top .hs-big{font-size:20px;color:#222;}
+body.cv .h2-rings{display:flex;gap:10px;}
+body.cv .rbox{flex:1;min-width:0;border-radius:22px;padding:12px 6px;text-align:center;background:#FBFAF4;}
+body.cv .rbox.life{cursor:pointer;-webkit-tap-highlight-color:transparent;}
+body.cv .rbox.life.todo{background:#FFF8E1;border:1.5px dashed #EBC24D;}
+body.cv .ring2{position:relative;width:104px;height:104px;margin:0 auto;}
+body.cv .ring2 .ring-svg{width:104px;height:104px;}
+body.cv .ring2 .ring-in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+body.cv .ring2 .ring-num{font-size:27px;}
+body.cv .ring2 .ring-cap{font-size:10px;}
+body.cv .rbox .rt{font-size:15px;margin-top:8px;color:#222;}
+body.cv .rbox .rs{font-size:11.5px;color:#9A7A12;margin-top:3px;}
+body.cv .rbox .go{display:inline-block;margin-top:7px;background:#EBC24D;color:#fff;border-radius:999px;font-size:12px;padding:5px 12px;}
+body.cv .hero2 .hs-btns{display:flex;gap:10px;margin-top:12px;padding:0 4px;}
+body.cv .hero2 .hs-btns .mini-btn{flex:1;}
 </style>
 </head>
 <body>
@@ -1411,16 +1431,24 @@ function computeGaps(coverage, policies, ridersByPolicy){
   const done = applicable.filter(i=>i.covered).length;
   // 還沒評估的項目（例如身價待評估）算 0 分，不能因為沒評估就讓完整度變高
   const pct = applicable.length ? Math.round(applicable.reduce((s,i)=>s+(i.score!=null?i.score:0),0)/applicable.length) : 0;
-  return { items, done, total: applicable.length, pct, band:B, T };
+  const med = applicable.filter(i=>!i.life);
+  const medPct = med.length ? Math.round(med.reduce((s,i)=>s+(i.score!=null?i.score:0),0)/med.length) : 0;
+  const medDone = med.filter(i=>i.covered).length;
+  const lifeIt = items.find(i=>i.life);
+  const lifeScore = lifeIt && lifeIt.score!=null ? lifeIt.score : 0;
+  return { items, done, total: applicable.length, pct, medPct, medDone, medTotal: med.length, lifeScore, lifeStatus: lifeIt?lifeIt.status:'na', band:B, T };
 }
 
-function ringSvg(pct){
+function ringSvg(pct, gid, empty){
+  gid = gid||'rg';
   const r=54, c=2*Math.PI*r, off=c*(1-pct/100);
   return `<svg viewBox="0 0 140 140" class="ring-svg" aria-hidden="true">
-    <defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F9D56E"/><stop offset="1" stop-color="#F29A2E"/></linearGradient></defs>
-    <circle cx="70" cy="70" r="${r}" fill="none" stroke="#DADDE4" stroke-width="12"/>
-    <circle cx="70" cy="70" r="${r}" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round"
-      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 70 70)"/>
+    <defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F9D56E"/><stop offset="1" stop-color="#F29A2E"/></linearGradient></defs>
+    ${empty
+      ? `<circle cx="70" cy="70" r="${r}" fill="none" stroke="#EADFB8" stroke-width="12" stroke-dasharray="6 8"/>`
+      : `<circle cx="70" cy="70" r="${r}" fill="none" stroke="#E7E5DA" stroke-width="12"/>
+    ${pct>0?`<circle cx="70" cy="70" r="${r}" fill="none" stroke="url(#${gid})" stroke-width="12" stroke-linecap="round"
+      stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 70 70)"/>`:''}`}
   </svg>`;
 }
 function gapRowsHtml(list){
@@ -3393,16 +3421,23 @@ function renderClientHome(){
         ${[['服務年資',BRAND_STATS.years,'年'],['保單彙整',BRAND_STATS.policies,'次'],['服務客戶',BRAND_STATS.clients,'位'],['轉介紹',BRAND_STATS.referrals,'次']].map(([l,v,u])=>`<div class="stat-i"><div class="stat-l">${l}</div><div class="stat-v">${String(v).replace(/\+$/,'')}${/\+$/.test(v)?'<sup>+</sup>':''}${u?`<span class="stat-u">${u}</span>`:''}</div></div>`).join('')}
       </div>
       ${annCardsHtml()}
-      <div class="hero-panel">
-        <div class="ring">${ringSvg(gaps.pct)}<div class="ring-in"><div class="ring-num">${gaps.pct}<span>%</span></div><div class="ring-cap">保障完整度</div></div></div>
-        <div class="hero-side">
-          <div class="hs-cap">${(()=>{ const a=ageFromBirthday(gapSubject()); const ag=a!=null?'・'+a+' 歲':''; return viewF ? esc(viewF.related.name)+'・'+esc(viewF.relation)+ag : '保障檢視'+ag; })()}</div>
-          <div class="hs-big">${state.policies.length} 張保單</div>
-          <div class="hs-line">涵蓋 ${gaps.done} / ${gaps.total} 類</div>
-          <div class="hs-btns">
-            <button class="mini-btn" id="open-message">留言</button>
-            <button class="mini-btn" id="open-life">計算身價</button>
+      <div class="hero2">
+        <div class="h2-top"><div class="hs-cap">${(()=>{ const a=ageFromBirthday(gapSubject()); const ag=a!=null?'・'+a+' 歲':''; return viewF ? esc(viewF.related.name)+'・'+esc(viewF.relation)+ag : '保障檢視'+ag; })()}</div><div class="hs-big">${state.policies.length} 張保單</div></div>
+        <div class="h2-rings">
+          <div class="rbox">
+            <div class="ring2">${ringSvg(gaps.medPct,'rgm')}<div class="ring-in"><div class="ring-num">${gaps.medPct}<span>%</span></div><div class="ring-cap">醫療完整度</div></div></div>
+            <div class="rt">🏥 醫療保障</div><div class="rs">涵蓋 ${gaps.medDone} / ${gaps.medTotal} 類</div>
           </div>
+          ${gaps.lifeStatus==='na' ? '' : `
+          <div class="rbox life ${lifeItem&&lifeItem.status==='pending'?'todo':''}" id="open-life-ring">
+            <div class="ring2">${ringSvg(gaps.lifeScore,'rgl',lifeItem&&lifeItem.status==='pending')}<div class="ring-in"><div class="ring-num" ${lifeItem&&lifeItem.status==='pending'?'style="color:#CF9420"':''}>${gaps.lifeScore}<span>%</span></div><div class="ring-cap">壽險完整度</div></div></div>
+            <div class="rt">👼🏻 壽險身價</div>
+            ${lifeItem&&lifeItem.status==='pending' ? '<div class="go">點我評估 ›</div>' : '<div class="rs">點一下看詳細 ›</div>'}
+          </div>`}
+        </div>
+        <div class="hs-btns">
+          <button class="mini-btn" id="open-message">留言</button>
+          <button class="mini-btn" id="open-life">${lifeItem&&lifeItem.status==='pending'?'計算身價':'重新計算身價'}</button>
         </div>
       </div>
       <div class="ref-cta" id="open-referral">
@@ -3428,10 +3463,12 @@ function renderClientHome(){
   document.getElementById('logout').onclick = logout;
   document.getElementById('open-message').onclick = openMessageModal;
   document.getElementById('open-referral').onclick = openReferralShareModal;
-  document.getElementById('open-life').onclick = ()=>{
+  const goLife = ()=>{
     state.clientTabSet=true; state.clientTab='gap'; render();
     setTimeout(()=>{ const c=document.getElementById('life-card'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); else window.scrollTo(0,0); },60);
   };
+  document.getElementById('open-life').onclick = goLife;
+  const lrg=document.getElementById('open-life-ring'); if(lrg) lrg.onclick = goLife;
   app.querySelectorAll('[data-fam]').forEach(el=>el.onclick=()=>switchViewing(el.dataset.fam));
   app.querySelectorAll('[data-ins]').forEach(el=>el.onclick=()=>{ state.insurerFilter=el.dataset.ins; render(); });
   app.querySelectorAll('[data-ctab]').forEach(el=>el.onclick=()=>{ state.clientTabSet=true; state.clientTab=el.dataset.ctab; render(); window.scrollTo(0,0); });
