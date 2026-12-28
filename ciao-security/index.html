@@ -3238,6 +3238,7 @@ function claimCalcHtml(){
       <div class="gd-title" style="margin-bottom:10px;">一般疾病</div>
       ${f('cl-d','住院幾天',v.d,'例：5')}
       ${f('cl-r','住的病房，一天自費多少（元）',v.r,'例：雙人房 2200／VIP 7000')}
+      <div class="hint" style="margin:-4px 0 12px;line-height:1.6;">病房費請自己填。住健保病房（沒有自費病房費）就留空，病房費實支不理賠，只算住院日額。</div>
       ${f('cl-e','住院其他自費花多少（元，醫材、藥品、手術等）',v.e,'例：80000')}
       ${f('cl-o','門診手術自費花多少（元）',v.o,'例：10000')}
     </div>
@@ -3245,6 +3246,7 @@ function claimCalcHtml(){
       <div class="gd-title" style="margin-bottom:10px;">意外</div>
       ${f('cl-da','意外住院幾天',v.da,'例：3')}
       ${f('cl-ra','意外住院的病房，一天自費多少（元）',v.ra,'例：2200')}
+      <div class="hint" style="margin:-4px 0 12px;line-height:1.6;">住健保病房就留空，病房費實支不理賠。</div>
       ${f('cl-ea','意外其他自費花多少（元）',v.ea,'例：50000')}
     </div>
     <div id="claim-result">${claimResultHtml()}</div>
