@@ -1409,7 +1409,8 @@ function computeGaps(coverage, policies, ridersByPolicy){
   const scored = items.filter(i=>i.score!=null);
   const applicable = items.filter(i=>i.status!=='na');
   const done = applicable.filter(i=>i.covered).length;
-  const pct = scored.length ? Math.round(scored.reduce((s,i)=>s+i.score,0)/scored.length) : 0;
+  // 還沒評估的項目（例如身價待評估）算 0 分，不能因為沒評估就讓完整度變高
+  const pct = applicable.length ? Math.round(applicable.reduce((s,i)=>s+(i.score!=null?i.score:0),0)/applicable.length) : 0;
   return { items, done, total: applicable.length, pct, band:B, T };
 }
 
