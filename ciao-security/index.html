@@ -802,6 +802,8 @@ body.cv .promo-card{background:#fff!important;}
 body.cv .modal{background:#fff!important;border-radius:28px 28px 0 0!important;box-shadow:0 -6px 24px rgba(40,36,20,.18)!important;border:1px solid #E4E1D6!important;}
 body.cv .modal-handle{background:#D9D5C6!important;}
 body.cv .modal-title{color:#222!important;}
+.sn-select{flex:0 0 auto;appearance:none;-webkit-appearance:none;background:#fff;border:1px solid #D9D5C6;border-radius:999px;padding:10px 32px 10px 16px;font-size:14px;color:#222;font-family:inherit;background-image:linear-gradient(45deg,transparent 50%,#6B6A63 50%),linear-gradient(135deg,#6B6A63 50%,transparent 50%);background-position:calc(100% - 17px) 55%,calc(100% - 12px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;box-shadow:none;}
+.field select{width:100%;}
 </style>
 </head>
 <body>
@@ -1762,6 +1764,7 @@ function msgHtml(){
 
 // ---------- LOGIN ----------
 // ---------- REFERRAL SIGNUP (public, no login needed) ----------
+const REF_CATS=['保單檢視','缺口補強','理財諮詢','月月現金流','資產傳承','車險產險旅平險','房貸輕鬆繳'];
 function renderReferralSignup(){
   app.innerHTML = `
     <div class="topbar"><div class="brand"><div class="title serif">島嶼團隊</div><div class="sub">朋友推薦登記</div></div>${mascotHtml()}</div>
@@ -1778,6 +1781,7 @@ function renderReferralSignup(){
           <div class="field"><label>姓名</label><input id="rf-name" required></div>
           <div class="field"><label>電話</label><input id="rf-phone" type="tel"></div>
           <div class="field"><label>LINE ID</label><input id="rf-line"></div>
+          <div class="field"><label>服務類別</label><select id="rf-cat"><option value="">請選擇</option>${REF_CATS.map(c=>`<option>${c}</option>`).join('')}</select></div>
           <div class="field"><label>備註（選填）</label><textarea id="rf-note"></textarea></div>
           <button class="btn btn-primary" type="submit">送出登記</button>
         </form>
@@ -1792,7 +1796,9 @@ function renderReferralSignup(){
     if(!name) return;
     const phone = document.getElementById('rf-phone').value.trim();
     const line_id = document.getElementById('rf-line').value.trim();
-    const note = document.getElementById('rf-note').value.trim();
+    const cat = document.getElementById('rf-cat').value;
+    const note0 = document.getElementById('rf-note').value.trim();
+    const note = (cat ? '【服務類別：'+cat+'】' : '') + (cat && note0 ? ' ' : '') + note0;
     state.referralSubmitting = true;
     const btn = f.querySelector('button[type="submit"]');
     if(btn){ btn.disabled = true; btn.textContent = '送出中…'; }
@@ -1992,8 +1998,7 @@ function renderAdminHome(){
       </div>
 
       <div class="section-title">客戶名單・共 ${state.clients.length} 位</div>
-      <div class="chip-row">${[['','全部'],['客戶','客戶'],['檢視中','檢視中']].map(([v,l])=>`<button class="chip ${stf===v?'active':''}" data-stf="${v}">${l}<small>${v?state.clients.filter(c=>(c.status||'客戶')===v).length:state.clients.length}</small></button>`).join('')}</div>
-      ${surnames.length>1 ? `<div class="chip-row"><button class="chip ${!sf?'active':''}" data-sn="">全部</button>${surnames.map(n=>`<button class="chip ${sf===n?'active':''}" data-sn="${esc(n)}">${esc(n)}<small>${state.clients.filter(c=>surnameOf(c.name)===n).length}</small></button>`).join('')}</div>` : ''}
+      <div class="chip-row">${surnames.length>1 ? `<select class="sn-select" id="sn-select"><option value="">姓氏：全部</option>${surnames.map(n=>`<option value="${esc(n)}" ${sf===n?'selected':''}>${esc(n)}（${state.clients.filter(c=>surnameOf(c.name)===n).length}）</option>`).join('')}</select>` : ''}${[['','全部'],['客戶','客戶'],['檢視中','檢視中']].map(([v,l])=>`<button class="chip ${stf===v?'active':''}" data-stf="${v}">${l}<small>${v?state.clients.filter(c=>(c.status||'客戶')===v).length:state.clients.length}</small></button>`).join('')}</div>
       <div class="field" style="margin-bottom:14px;">
         <input id="client-search" placeholder="搜尋客戶姓名" value="${esc(state.clientSearch||'')}">
       </div>
@@ -2029,7 +2034,7 @@ function renderAdminHome(){
   const searchInput = document.getElementById('client-search');
   searchInput.oninput = ()=>{ state.clientSearch = searchInput.value; render(); document.getElementById('client-search').focus(); };
   app.querySelectorAll('[data-stf]').forEach(el=>el.onclick=()=>{ state.statusFilter=el.dataset.stf; render(); });
-  app.querySelectorAll('[data-sn]').forEach(el=>el.onclick=()=>{ state.surnameFilter=el.dataset.sn; render(); });
+  { const sel=document.getElementById('sn-select'); if(sel) sel.onchange=()=>{ state.surnameFilter=sel.value; render(); }; }
   app.querySelectorAll('.client-row').forEach(el=>{
     el.onclick = async ()=>{
       const c = state.clients.find(x=>x.id===el.dataset.id);
