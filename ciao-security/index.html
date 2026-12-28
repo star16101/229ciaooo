@@ -1409,13 +1409,13 @@ function computeGaps(coverage, policies, ridersByPolicy){
   const items = GAP_ITEMS.map(g=>{
     if(g.life){
       const have = gapWan(coverage, /^疾病身故/);
-      if(B.fromData && B.age<=16){
+      if(B.fromData && B.age<15){
         const need = 69, score = Math.min(100, Math.round(have/need*100));
         return { ...g, have, need, score, covered: score>=90, status: score>=90?'ok':score>=50?'part':'gap',
                  parts:[{ label:'身故保障（未成年上限）', have, target:need }], minor:true };
       }
-      // 16 歲以下用 69 萬上限（上面已處理）；17 歲起比照成人，用身價評估去算
-      if(!T.lifeBase && !(B.fromData && B.age>16)) return { ...g, have, score:null, covered:true, status:'na', parts:[] };
+      // 未滿 15 歲用 69 萬上限（上面已處理）；滿 15 歲起比照成人，用身價評估去算
+      if(!T.lifeBase && !(B.fromData && B.age>=15)) return { ...g, have, score:null, covered:true, status:'na', parts:[] };
       const need = lifeNeed(lifeAnswers());
       if(need==null) return { ...g, have, score:null, covered: have>0, status:'pending', parts:[] };
       const score = need<=0 ? 100 : Math.min(100, Math.round(have/need*100));
@@ -1471,7 +1471,7 @@ function lifeCardHtml(g, T){
   if(g.minor){
     const gap = Math.round((g.need-g.have)*100)/100;
     return `<div class="gap-detail card life-card" id="life-card"><div class="gd-title">👼🏻 身故保障</div>
-      <div class="gd-tip">未成年的身故保障有法定上限，建議補到 ${g.need} 萬。</div>
+      <div class="gd-tip">未滿 15 歲的身故保障有法定上限（保險法第 107 條），建議補到 ${g.need} 萬。</div>
       <div class="life-res"><div class="gd-part"><span>目前身故保障（疾病身故）</span><span>${gapFmt(g.have)}</span></div>
       <div class="gd-part"><span>建議額度</span><span>${g.need} 萬</span></div>
       <div class="gd-bar"><i style="width:${g.score}%"></i></div>
@@ -1730,7 +1730,7 @@ function renderCoverageTotal(list){
   const line = m=>`<div class="item-line"><div class="label">${esc(m.category)}</div><span class="amount">${esc(covValueText(origByLabel[m.category]||m.category, m.content))}</span></div>`;
   return `<div class="card total-card">
     ${[...buckets.entries()].filter(([,arr])=>arr.length).map(([g,arr])=>{ if(g==='癌症'){ const o=['罹患','住院','手術','放化療','門診']; arr.sort((a,b)=>o.findIndex(k=>a.category.includes(k))-o.findIndex(k=>b.category.includes(k))); return `<div class="cov-group"><span class="cov-group-bar"></span>癌症治療</div>${arr.map(line).join('')}`; } if(g==='一次金'){ arr.sort((a,b)=>(/重大傷病/.test(b.category)?1:0)-(/重大傷病/.test(a.category)?1:0)); } return `<div class="cov-group"><span class="cov-group-bar"></span>${g}</div>${arr.map(line).join('')}`; }).join('')}
-    ${(()=>{ const ag=ageFromBirthday(gapSubject()); return (ag!=null && ag<=16 && merged.some(m=>/身故/.test(m.category))) ? `<div class="hint minor-note" style="margin-top:12px;line-height:1.7;color:#B8801A;font-weight:700;">📌 16 歲以下身故保障依法規上限為 69 萬：身故保障（含意外身故）加總超過 69 萬，最多仍只賠 69 萬。</div>` : ''; })()}
+    ${(()=>{ const ag=ageFromBirthday(gapSubject()); return (ag!=null && ag<15 && merged.some(m=>/身故/.test(m.category))) ? `<div class="hint minor-note" style="margin-top:12px;line-height:1.7;color:#B8801A;font-weight:700;">📌 未滿 15 歲身故保障依法規上限為 69 萬：身故保障（含意外身故）加總超過 69 萬，最多仍只賠 69 萬。</div>` : ''; })()}
     <div class="hint" style="margin-top:12px;line-height:1.7;">「最高」表示非一次性給付（如實支實付、手術、醫療限額），依實際住院或醫療狀況給付，以此為上限。</div>
   </div>`;
 }
