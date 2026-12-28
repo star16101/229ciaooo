@@ -820,6 +820,20 @@ body .sn-row .sn-select,.sn-row .sn-select{padding:8px 24px 8px 12px!important;f
 body.cv .pol-top:has(.pol-act) .pol-right{right:18px;bottom:12px;gap:6px;}
 body.cv .policy-card .pol-act{background:none!important;box-shadow:none!important;border:0!important;width:28px!important;height:28px!important;font-size:18px!important;}
 body.cv .topbar-c .top-right .icon-btn{padding:9px 16px!important;font-size:12px!important;line-height:1.4!important;}
+
+/* ===== 字體大小（像電子書可放大縮小，客戶端） ===== */
+body.fs-m1 #app>*:not(.topbar){zoom:.9;}
+body.fs-1 #app>*:not(.topbar){zoom:1.15;}
+body.fs-2 #app>*:not(.topbar){zoom:1.32;}
+body.fs-3 #app>*:not(.topbar){zoom:1.5;}
+body.fs-4 #app>*:not(.topbar){zoom:1.7;}
+#fs-ctl{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 16px);z-index:60;display:none;align-items:center;gap:0;background:#fff;border:1.5px solid #E4E1D6;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.14);overflow:hidden;}
+body.cv-client #fs-ctl{display:flex;}
+#fs-ctl button{border:0;background:transparent;font-family:'Huninn',sans-serif;color:#333;padding:10px 16px;line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+#fs-ctl button:active{background:#F6DD8C;}
+#fs-ctl .fs-s{font-size:14px;}
+#fs-ctl .fs-l{font-size:22px;}
+#fs-ctl .fs-sep{width:1px;align-self:stretch;background:#E4E1D6;}
 </style>
 </head>
 <body>
@@ -1758,8 +1772,33 @@ function renderCoverageGrouped(list, editable){
 // ============================================================
 // RENDER
 // ============================================================
+
+// ---------- 字體大小控制（客戶端） ----------
+const FS_LEVELS=['m1','0','1','2','3','4'];
+function fsGet(){ let v='0'; try{ v=localStorage.getItem('ins_fs')||'0'; }catch(e){} return FS_LEVELS.includes(v)?v:'0'; }
+function fsApply(){
+  const v=fsGet();
+  FS_LEVELS.forEach(l=>document.body.classList.remove('fs-'+l));
+  if(v!=='0') document.body.classList.add('fs-'+v);
+  const cli = state.view==='client-home' || state.view==='client-policy';
+  document.body.classList.toggle('cv-client', cli);
+}
+function fsStep(d){
+  let i=FS_LEVELS.indexOf(fsGet())+d; i=Math.max(0,Math.min(FS_LEVELS.length-1,i));
+  try{ localStorage.setItem('ins_fs',FS_LEVELS[i]); }catch(e){}
+  fsApply();
+}
+(function(){
+  const el=document.createElement('div'); el.id='fs-ctl';
+  el.innerHTML='<button class="fs-s" id="fs-dn" aria-label="縮小字體">A</button><span class="fs-sep"></span><button class="fs-l" id="fs-up" aria-label="放大字體">A</button>';
+  document.body.appendChild(el);
+  document.getElementById('fs-dn').onclick=()=>fsStep(-1);
+  document.getElementById('fs-up').onclick=()=>fsStep(1);
+})();
+
 function render(){
   document.body.classList.add('cv');
+  fsApply();
   if(state.view==='login') return renderLogin();
   if(state.view==='admin-signup') return renderAdminSignup();
   if(state.view==='admin-home') return renderAdminHome();
