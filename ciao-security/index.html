@@ -3185,33 +3185,44 @@ function claimPolicyList(){
 }
 function claimResultHtml(){
   const k = claimCaps(), v = state.claim || {};
-  const d=+v.d||0, e=+v.e||0, o=+v.o||0, da=+v.da||0, ea=+v.ea||0;
+  const d=+v.d||0, r=+v.r||0, e=+v.e||0, o=+v.o||0, da=+v.da||0, ra=+v.ra||0, ea=+v.ea||0;
   const none = '<span style="color:var(--ink-soft)">保單沒有這項</span>';
   const pl = claimPolicyList();
   const nm = x => `${esc(x.p.insurer||'')}${x.rc?`（${x.rc}）`:''}`;
   const sec = (title, rows, hints) => {
-    const total = rows.reduce((a,r)=>a+r[1],0);
+    const total = rows.reduce((a,x)=>a+x[1],0);
     return `<div class="card claim-res"><div class="gd-title">${title}</div>
-      ${rows.map(r=>`<div class="item-line"><div class="label">${r[0]}</div><span class="amount">${r[1]>0?fmtN(r[1])+' 元':none}</span></div>`).join('')}
+      ${rows.map(x=>`<div class="item-line"><div class="label">${x[0]}</div><span class="amount">${x[1]>0?fmtN(x[1])+' 元':none}</span></div>`).join('')}
       <div class="item-line claim-tot"><div class="label"><b>估計可理賠合計</b></div><span class="amount"><b>${fmtN(total)} 元</b></span></div>
       ${hints.map(h=>`<div class="hint" style="margin-top:8px;">${h}</div>`).join('')}</div>`;
   };
+  // 病房費實支：每天以「實際自費病房費」和「保單每日上限」取小的
+  const roomRows = (days, cost) => {
+    const rows=[];
+    pl.forEach(x=>{ if(x.k.roomR>0){ const per=Math.min(cost, x.k.roomR); rows.push([`病房費實支・${nm(x)}（每天賠 ${fmtN(per)} 元，保單每天上限 ${fmtN(x.k.roomR)} 元）× ${days} 天`, per*days]); } });
+    return rows;
+  };
   let out = '';
-  if(d>0 || e>0 || o>0){
+  if(d>0 || r>0 || e>0 || o>0){
     const rows=[], hints=[];
     if(d>0){
       rows.push([`住院日額（病房費＋住院補貼）× ${d} 天`, (k.room+k.allow)*d]);
-      if(e>0) pl.forEach(x=>{ const lim=x.k.roomR*d+x.k.misc; if(lim>0) rows.push([`住院實支實付・${nm(x)}（上限 ${fmtN(lim)} 元）`, Math.min(e,lim)]); });
-    } else if(e>0){ hints.push('有填住院自費費用，請再填「住院天數」才能試算住院理賠。'); }
-    if(o>0) pl.forEach(x=>{ if(x.k.opMisc>0) rows.push([`門診手術雜費・${nm(x)}（上限 ${fmtN(x.k.opMisc)} 元）`, Math.min(o,x.k.opMisc)]); });
+      if(r>0) rows.push(...roomRows(d, r));
+      if(e>0) pl.forEach(x=>{ if(x.k.misc>0) rows.push([`住院雜費實支・${nm(x)}（自費 ${fmtN(e)} 元，保單上限 ${fmtN(x.k.misc)} 元）`, Math.min(e,x.k.misc)]); });
+    } else if(r>0 || e>0){ hints.push('請再填「住院幾天」，才能試算住院理賠。'); }
+    if(o>0) pl.forEach(x=>{ if(x.k.opMisc>0) rows.push([`門診手術雜費・${nm(x)}（自費 ${fmtN(o)} 元，保單上限 ${fmtN(x.k.opMisc)} 元）`, Math.min(o,x.k.opMisc)]); });
     if(rows.length) out += sec('一般疾病・試算結果', rows, hints);
     else if(hints.length) out += `<div class="hint">${hints[0]}</div>`;
   }
-  if(da>0 || ea>0){
+  if(da>0 || ra>0 || ea>0){
     const rows=[], hints=[];
-    if(da>0) rows.push([`住院日額（病房費＋住院補貼＋意外住院增額）× ${da} 天`, (k.room+k.allow+k.accDay)*da]);
-    if(ea>0) pl.forEach(x=>{ const lim=x.k.accMed+(da>0?x.k.roomR*da+x.k.misc:0); if(lim>0) rows.push([`意外醫療／住院實支・${nm(x)}（上限 ${fmtN(lim)} 元）`, Math.min(ea,lim)]); });
+    if(da>0){
+      rows.push([`住院日額（病房費＋住院補貼＋意外住院增額）× ${da} 天`, (k.room+k.allow+k.accDay)*da]);
+      if(ra>0) rows.push(...roomRows(da, ra));
+    } else if(ra>0){ hints.push('請再填「意外住院幾天」，才能試算意外住院的病房費。'); }
+    if(ea>0) pl.forEach(x=>{ const lim=x.k.accMed+(da>0?x.k.misc:0); if(lim>0) rows.push([`意外醫療實支・${nm(x)}（自費 ${fmtN(ea)} 元，保單上限 ${fmtN(lim)} 元）`, Math.min(ea,lim)]); });
     if(rows.length) out += sec('意外・試算結果', rows, hints);
+    else if(hints.length) out += `<div class="hint">${hints[0]}</div>`;
   }
   if(!out) out = `<div class="hint" style="line-height:1.7;">在上面填入天數與花費，這裡就會顯示試算結果。</div>`;
   return out;
@@ -3226,22 +3237,25 @@ function claimCalcHtml(){
     <div class="card" style="padding:16px 18px;">
       <div class="gd-title" style="margin-bottom:10px;">一般疾病</div>
       ${f('cl-d','住院幾天',v.d,'例：5')}
-      ${f('cl-e','住院自費花多少（元）',v.e,'例：80000')}
+      ${f('cl-r','住的病房，一天自費多少（元）',v.r,'例：雙人房 2200／VIP 7000')}
+      ${f('cl-e','住院其他自費花多少（元，醫材、藥品、手術等）',v.e,'例：80000')}
       ${f('cl-o','門診手術自費花多少（元）',v.o,'例：10000')}
     </div>
     <div class="card" style="padding:16px 18px;">
       <div class="gd-title" style="margin-bottom:10px;">意外</div>
       ${f('cl-da','意外住院幾天',v.da,'例：3')}
-      ${f('cl-ea','意外自費花多少（元）',v.ea,'例：50000')}
+      ${f('cl-ra','意外住院的病房，一天自費多少（元）',v.ra,'例：2200')}
+      ${f('cl-ea','意外其他自費花多少（元）',v.ea,'例：50000')}
     </div>
     <div id="claim-result">${claimResultHtml()}</div>
     <div class="hint" style="margin-top:12px;line-height:1.8;">
+      ・病房費：每天賠「實際自費病房費」和「保單每日上限」比較少的那個（例如自費 2,200、上限 4,000，一天就賠 2,200；住 VIP 一天 7,000，一天就賠 4,000）。<br>
       ・實支實付：每一張保單依各自的上限、用收據正本或副本分別申請理賠，請記得向醫院多要一份收據正本／副本。<br>
       ・未計入自負額、等待期、除外責任，以及手術、重大傷病、癌症等其他給付。<br>
       ・以上都是估算，實際請跟業務確認，或以保險公司核定為準。</div>`;
 }
 function bindClaimCalc(){
-  const map={ 'cl-d':'d','cl-e':'e','cl-o':'o','cl-da':'da','cl-ea':'ea' };
+  const map={ 'cl-d':'d','cl-r':'r','cl-e':'e','cl-o':'o','cl-da':'da','cl-ra':'ra','cl-ea':'ea' };
   Object.keys(map).forEach(id=>{ const el=document.getElementById(id); if(el) el.oninput=()=>{ state.claim={...(state.claim||{}),[map[id]]:el.value}; const r=document.getElementById('claim-result'); if(r) r.innerHTML=claimResultHtml(); }; });
 }
 
