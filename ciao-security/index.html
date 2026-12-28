@@ -1414,7 +1414,8 @@ function computeGaps(coverage, policies, ridersByPolicy){
         return { ...g, have, need, score, covered: score>=90, status: score>=90?'ok':score>=50?'part':'gap',
                  parts:[{ label:'身故保障（未成年上限）', have, target:need }], minor:true };
       }
-      if(!T.lifeBase) return { ...g, have, score:null, covered:true, status:'na', parts:[] };
+      // 16 歲以下用 69 萬上限（上面已處理）；17 歲起比照成人，用身價評估去算
+      if(!T.lifeBase && !(B.fromData && B.age>16)) return { ...g, have, score:null, covered:true, status:'na', parts:[] };
       const need = lifeNeed(lifeAnswers());
       if(need==null) return { ...g, have, score:null, covered: have>0, status:'pending', parts:[] };
       const score = need<=0 ? 100 : Math.min(100, Math.round(have/need*100));
