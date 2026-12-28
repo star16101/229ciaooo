@@ -787,6 +787,21 @@ body.cv .tag-row .tag{font-size:12px!important;padding:4px 8px!important;white-s
 .pol-top:has(.chev) .pol-right{position:absolute;right:2px;top:50%;transform:translateY(-50%);}
 .pol-top:has(.chev) .name{padding-right:26px;}
 .insurer-line{margin-right:0!important;}
+body.cv .client-row{background:#fff!important;border:1px solid #E4E1D6!important;border-radius:20px!important;padding:14px 16px!important;margin-bottom:10px!important;box-shadow:0 1px 2px rgba(40,36,20,.05)!important;}
+body.cv .client-row .cname{color:#222!important;}
+body.cv .client-row .ccount{color:#6B6A63!important;}
+body.cv .sn-head{color:#6B6A63!important;}
+body.cv .st-badge{background:#FCEBC8!important;color:#9A5F0E!important;border:1px solid #EBC24D!important;box-shadow:none!important;}
+body.cv .field input,body.cv .field select,body.cv .field textarea{background:#fff!important;border:1px solid #D9D5C6!important;border-radius:16px!important;box-shadow:none!important;color:#222!important;}
+body.cv .fab{background:#EBC24D!important;color:#222!important;box-shadow:0 4px 12px rgba(120,90,10,.25)!important;}
+body.cv .btn-primary{background:#EBC24D!important;color:#222!important;box-shadow:none!important;border:1px solid #EBC24D!important;}
+body.cv .btn-ghost,body.cv .btn-secondary{background:#fff!important;color:#222!important;border:1px solid #D9D5C6!important;box-shadow:none!important;}
+body.cv .back-btn{color:#222!important;}
+body.cv .chevron{color:#222!important;}
+body.cv .promo-card{background:#fff!important;}
+body.cv .modal{background:#fff!important;border-radius:28px 28px 0 0!important;box-shadow:0 -6px 24px rgba(40,36,20,.18)!important;border:1px solid #E4E1D6!important;}
+body.cv .modal-handle{background:#D9D5C6!important;}
+body.cv .modal-title{color:#222!important;}
 </style>
 </head>
 <body>
@@ -1726,7 +1741,7 @@ function renderCoverageGrouped(list, editable){
 // RENDER
 // ============================================================
 function render(){
-  document.body.classList.toggle('cv', /^client-/.test(state.view));
+  document.body.classList.add('cv');
   if(state.view==='login') return renderLogin();
   if(state.view==='admin-signup') return renderAdminSignup();
   if(state.view==='admin-home') return renderAdminHome();
