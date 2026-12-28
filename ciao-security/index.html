@@ -3164,7 +3164,8 @@ function bindAnnouncements(){
 function claimCaps(pid){
   const rows = pid ? state.coverage.filter(c=>c.policy_id===pid) : state.coverage;
   const sum = re => rows.reduce((a,c)=>{
-    if(!re.test(String(c.category||''))) return a;
+    const cat=String(c.category||'');
+    if(/癌/.test(cat) || !re.test(cat)) return a; // 癌症項目要得癌症才賠，一般/意外試算一律不算
     const pa = parseAmount(String(c.content||'').replace(/^最高\s*/,'').replace(/\s+/g,''));
     return a + (pa ? (pa.unit==='萬' ? pa.n*10000 : pa.n) : 0);
   },0);
