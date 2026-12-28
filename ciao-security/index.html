@@ -857,7 +857,7 @@ const refCodeFromUrl = urlParams.get('ref');
 if(refCodeFromUrl){
   state.view = 'referral-signup';
   state.referralCode = refCodeFromUrl;
-  render();
+  setTimeout(()=>render(),0); // 等整份模組載入完（ISLAND_IMG 等常數）再畫
 } else {
   sb.auth.getSession().then(({data})=>{
     state.session = data.session;
