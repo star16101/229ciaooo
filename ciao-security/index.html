@@ -804,6 +804,15 @@ body.cv .modal-handle{background:#D9D5C6!important;}
 body.cv .modal-title{color:#222!important;}
 .sn-select{flex:0 0 auto;appearance:none;-webkit-appearance:none;background:#fff;border:1px solid #D9D5C6;border-radius:999px;padding:10px 32px 10px 16px;font-size:14px;color:#222;font-family:inherit;background-image:linear-gradient(45deg,transparent 50%,#6B6A63 50%),linear-gradient(135deg,#6B6A63 50%,transparent 50%);background-position:calc(100% - 17px) 55%,calc(100% - 12px) 55%;background-size:5px 5px,5px 5px;background-repeat:no-repeat;box-shadow:none;}
 .field select{width:100%;}
+body.cv .tabs .tab{font-size:13.5px!important;letter-spacing:0!important;padding-left:2px!important;padding-right:2px!important;white-space:nowrap;}
+.claim-warn{background:#FCEBC8;border:1px solid #EBC24D;color:#6A4A0A;border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.7;margin:0 0 14px;}
+.claim-tot{border-top:1px dashed #D9D5C6;margin-top:6px;padding-top:10px;}
+.claim-res{padding:16px 18px;}
+.field input[type=number]{-moz-appearance:textfield;}
+.sn-row{flex-wrap:nowrap!important;gap:6px!important;overflow:visible!important;}
+.sn-row .chip{padding:8px 11px!important;font-size:13px!important;white-space:nowrap;flex:0 0 auto;}
+.sn-row .chip small{font-size:10px!important;margin-left:3px;}
+body .sn-row .sn-select,.sn-row .sn-select{padding:8px 24px 8px 12px!important;font-size:13px!important;background-color:#fff!important;border:1px solid #D9D5C6!important;box-shadow:none!important;border-radius:999px!important;color:#222!important;height:auto!important;width:auto!important;margin:0!important;}
 </style>
 </head>
 <body>
@@ -1998,7 +2007,7 @@ function renderAdminHome(){
       </div>
 
       <div class="section-title">客戶名單・共 ${state.clients.length} 位</div>
-      <div class="chip-row">${surnames.length>1 ? `<select class="sn-select" id="sn-select"><option value="">姓氏：全部</option>${surnames.map(n=>`<option value="${esc(n)}" ${sf===n?'selected':''}>${esc(n)}（${state.clients.filter(c=>surnameOf(c.name)===n).length}）</option>`).join('')}</select>` : ''}${[['','全部'],['客戶','客戶'],['檢視中','檢視中']].map(([v,l])=>`<button class="chip ${stf===v?'active':''}" data-stf="${v}">${l}<small>${v?state.clients.filter(c=>(c.status||'客戶')===v).length:state.clients.length}</small></button>`).join('')}</div>
+      <div class="chip-row sn-row">${surnames.length>1 ? `<select class="sn-select" id="sn-select"><option value="">姓氏：全部</option>${surnames.map(n=>`<option value="${esc(n)}" ${sf===n?'selected':''}>${esc(n)}（${state.clients.filter(c=>surnameOf(c.name)===n).length}）</option>`).join('')}</select>` : ''}${[['','全部'],['客戶','客戶'],['檢視中','檢視中']].map(([v,l])=>`<button class="chip ${stf===v?'active':''}" data-stf="${v}">${l}<small>${v?state.clients.filter(c=>(c.status||'客戶')===v).length:state.clients.length}</small></button>`).join('')}</div>
       <div class="field" style="margin-bottom:14px;">
         <input id="client-search" placeholder="搜尋客戶姓名" value="${esc(state.clientSearch||'')}">
       </div>
@@ -3143,6 +3152,80 @@ function bindAnnouncements(){
   const mo=document.getElementById('ann-more'); if(mo) mo.onclick=()=>{ state.annAll=!state.annAll; render(); };
 }
 
+
+// ---------- 理賠試算 ----------
+function claimCaps(){
+  const sum = re => state.coverage.reduce((a,c)=>{
+    if(!re.test(String(c.category||''))) return a;
+    const pa = parseAmount(String(c.content||'').replace(/^最高\s*/,'').replace(/\s+/g,''));
+    return a + (pa ? (pa.unit==='萬' ? pa.n*10000 : pa.n) : 0);
+  },0);
+  return { room:sum(/^病房費.*日額/), allow:sum(/住院補貼/), roomR:sum(/^病房費.*實支/), misc:sum(/住院雜費/),
+           opMisc:sum(/門診手術雜費/), accMed:sum(/意外醫療限額/), accDay:sum(/意外住院增額/) };
+}
+const fmtN = n => Math.round(n).toLocaleString('en-US');
+function claimResultHtml(){
+  const k = claimCaps(), v = state.claim || {};
+  const d=+v.d||0, e=+v.e||0, o=+v.o||0, da=+v.da||0, ea=+v.ea||0;
+  const none = '<span style="color:var(--ink-soft)">保單沒有這項</span>';
+  const sec = (title, rows, hints) => {
+    const total = rows.reduce((a,r)=>a+r[1],0);
+    return `<div class="card claim-res"><div class="gd-title">${title}</div>
+      ${rows.map(r=>`<div class="item-line"><div class="label">${r[0]}</div><span class="amount">${r[1]>0?fmtN(r[1])+' 元':none}</span></div>`).join('')}
+      <div class="item-line claim-tot"><div class="label"><b>估計可理賠合計</b></div><span class="amount"><b>${fmtN(total)} 元</b></span></div>
+      ${hints.map(h=>`<div class="hint" style="margin-top:8px;">${h}</div>`).join('')}</div>`;
+  };
+  let out = '';
+  // 疾病
+  if(d>0 || e>0 || o>0){
+    const rows=[], hints=[];
+    if(d>0){
+      rows.push([`住院日額（病房費＋住院補貼）× ${d} 天`, (k.room+k.allow)*d]);
+      if(e>0){ const lim=k.roomR*d+k.misc; rows.push([`住院實支實付（自費 ${fmtN(e)} 元，保單上限 ${fmtN(lim)} 元）`, Math.min(e,lim)]); }
+    } else if(e>0){ hints.push('有填住院自費費用，請再填「住院天數」才能試算住院理賠。'); }
+    if(o>0) rows.push([`門診手術雜費（自費 ${fmtN(o)} 元，保單上限 ${fmtN(k.opMisc)} 元）`, Math.min(o,k.opMisc)]);
+    if(rows.length) out += sec('一般疾病・試算結果', rows, hints);
+    else if(hints.length) out += `<div class="hint">${hints[0]}</div>`;
+  }
+  // 意外
+  if(da>0 || ea>0){
+    const rows=[], hints=[];
+    if(da>0) rows.push([`住院日額（病房費＋住院補貼＋意外住院增額）× ${da} 天`, (k.room+k.allow+k.accDay)*da]);
+    if(ea>0){ const lim=k.accMed+(da>0?k.roomR*da+k.misc:0); rows.push([`意外醫療／住院實支（自費 ${fmtN(ea)} 元，保單上限 ${fmtN(lim)} 元）`, Math.min(ea,lim)]); }
+    out += sec('意外・試算結果', rows, hints);
+  }
+  if(!out) out = `<div class="hint" style="line-height:1.7;">在上面填入天數與花費，這裡就會顯示試算結果。</div>`;
+  return out;
+}
+function claimCalcHtml(){
+  const v = state.claim || {};
+  const f = (id,label,val,ph)=>`<div class="field"><label>${label}</label><input id="${id}" type="number" inputmode="numeric" min="0" placeholder="${ph}" value="${val?esc(val):''}"></div>`;
+  return `
+    <div class="section-title">理賠試算</div>
+    ${state.coverage.length ? '' : `<div class="empty">目前還沒有保障資料可以試算<br>請聯絡您的業務協助建檔</div>`}
+    <div class="claim-warn">⚠️ 以下金額只是依目前已建檔的保障做的參考估算，最終理賠金額仍要以保險公司核定為準。</div>
+    <div class="card" style="padding:16px 18px;">
+      <div class="gd-title" style="margin-bottom:10px;">一般疾病</div>
+      ${f('cl-d','住院幾天',v.d,'例：5')}
+      ${f('cl-e','住院自費花多少（元）',v.e,'例：80000')}
+      ${f('cl-o','門診手術自費花多少（元）',v.o,'例：10000')}
+    </div>
+    <div class="card" style="padding:16px 18px;">
+      <div class="gd-title" style="margin-bottom:10px;">意外</div>
+      ${f('cl-da','意外住院幾天',v.da,'例：3')}
+      ${f('cl-ea','意外自費花多少（元）',v.ea,'例：50000')}
+    </div>
+    <div id="claim-result">${claimResultHtml()}</div>
+    <div class="hint" style="margin-top:12px;line-height:1.8;">
+      ・住院實支實付：多張保單加總後，不會超過您實際花費，且需要收據正本／副本。<br>
+      ・未計入自負額、等待期、除外責任，以及手術、重大傷病、癌症等其他給付。<br>
+      ・以上都是估算，實際請跟業務確認，或以保險公司核定為準。</div>`;
+}
+function bindClaimCalc(){
+  const map={ 'cl-d':'d','cl-e':'e','cl-o':'o','cl-da':'da','cl-ea':'ea' };
+  Object.keys(map).forEach(id=>{ const el=document.getElementById(id); if(el) el.oninput=()=>{ state.claim={...(state.claim||{}),[map[id]]:el.value}; const r=document.getElementById('claim-result'); if(r) r.innerHTML=claimResultHtml(); }; });
+}
+
 function renderClientHome(){
   const gaps = computeGaps(state.coverage, state.policies, state.ridersByPolicy);
   const missing = gaps.items.filter(i=>i.status==='part'||i.status==='gap'||(i.status==='pending'&&!i.have));
@@ -3205,6 +3288,8 @@ function renderClientHome(){
         <div class="promo-txt"><div class="promo-t">你有房子嗎？</div><div class="promo-s">如何輕鬆繳房貸</div></div>
         <div class="chev">›</div>
       </a>`;
+  } else if(tab==='claim'){
+    body = claimCalcHtml();
   } else {
     body = `
       <div class="section-title">互動小遊戲</div>
@@ -3255,13 +3340,15 @@ function renderClientHome(){
       </div></div>` : ''}
       <div class="tabs">
         <div class="tab ${tab==='policies'?'active':''}" data-ctab="policies">保單</div>
-        <div class="tab ${tab==='table'?'active':''}" data-ctab="table">前中後</div>
-        <div class="tab ${tab==='gap'?'active':''}" data-ctab="gap">缺口${missing.length&&hasData?`<i class="dot"></i>`:''}</div>
+        <div class="tab ${tab==='table'?'active':''}" data-ctab="table">我的保障</div>
+        <div class="tab ${tab==='gap'?'active':''}" data-ctab="gap">目前缺口${missing.length&&hasData?`<i class="dot"></i>`:''}</div>
+        <div class="tab ${tab==='claim'?'active':''}" data-ctab="claim">理賠試算</div>
       </div>
       ${body}
     </div>
   `;
   bindAnnouncements();
+  if(tab==='claim') bindClaimCalc();
   document.getElementById('logout').onclick = logout;
   document.getElementById('open-message').onclick = openMessageModal;
   document.getElementById('open-referral').onclick = openReferralShareModal;
