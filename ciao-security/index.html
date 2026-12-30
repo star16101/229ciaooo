@@ -2828,13 +2828,13 @@ function renderPolicyCard(p, riders, editable, compact, coverageCount){
         ${p.effective_date ? `<span class="tag">投保日 ${esc(p.effective_date)}</span>` : ''}
         ${p.payment_term ? `<span class="tag">${esc(/^\d+$/.test(String(p.payment_term).trim()) ? p.payment_term.trim()+'年期' : p.payment_term)}</span>` : ''}
         ${p.coverage_plan ? `<span class="tag accent">${esc(p.coverage_plan)}</span>` : ''}
-        ${polPremium(p,riders)>0 ? `<span class="tag prem-tag">年繳 ${fmtMoney(polPremium(p,riders))} 元</span>` : ''}
+        ${(editable && polPremium(p,riders)>0) ? `<span class="tag prem-tag">年繳 ${fmtMoney(polPremium(p,riders))} 元</span>` : ''}
       </div>
       ${(!compact && riders.length) ? `<div class="rider-box"><div class="rider-cap">附約</div>${riders.map(r=>`
         <div class="rider-row">
           <div class="rider-name">${esc(r.product_name)}</div>
           ${ageTermTag(r.payment_term) ? `<div class="rider-tags">${ageTermTag(r.payment_term)}</div>` : ''}
-          ${(r.payment_term || r.coverage_plan || r.premium) ? `<div class="rider-tags">${esc([r.payment_term, r.coverage_plan, (r.premium&&!polExpired(p))?fmtMoney(r.premium)+'元':''].filter(Boolean).join(' · '))}</div>` : ''}
+          ${(r.payment_term || r.coverage_plan || (editable&&r.premium)) ? `<div class="rider-tags">${esc([r.payment_term, r.coverage_plan, (editable&&r.premium&&!polExpired(p))?fmtMoney(r.premium)+'元':''].filter(Boolean).join(' · '))}</div>` : ''}
         </div>
       `).join('')}</div>` : ''}
       ${(compact && riders.length) ? `<div class="hint" style="margin-top:10px;">附約 ${riders.length} 項</div>` : ''}
@@ -3354,7 +3354,6 @@ function renderClientHome(){
       ${shownCoverage.length && shownPolicies.length>2 ? `<div class="chip-row" style="margin-bottom:12px;"><button class="chip jump-cta" onclick="document.getElementById('cov-total').scrollIntoView({behavior:'smooth',block:'start'})">↓ 直接看保障總和</button></div>` : ''}
       ${state.policies.length===0 ? `<div class="empty">尚未有保單資料<br>${viewF?'請聯繫業務協助建檔':'如有疑問請聯繫您的業務'}</div>` :
         shownPolicies.map(p=>`<div data-detail="${p.id}">${renderPolicyCard(p, state.ridersByPolicy[p.id]||[], false, true).replace('class="card policy-card"','class="card policy-card tap"')}</div>`).join('')}
-      ${premTotalHtml()}
       ${shownCoverage.length ? `
         <div class="section-title" id="cov-total" style="margin-top:30px;scroll-margin-top:170px;">保障總和${flt?`・${esc(flt)}`:''}</div>
         ${renderCoverageTotal(shownCoverage)}` : ''}`;
