@@ -2572,6 +2572,8 @@ function showInviteCode(client){
 
 // ---------- ADMIN: single client management ----------
 function renderAdminClient(){
+  const gaps = computeGaps(state.coverage, state.policies, state.ridersByPolicy);
+  const lifeItem = gaps.items.find(i=>i.id==='life');
   app.innerHTML = `
     <div class="topbar">
       <div class="back-btn" id="back">‹ 客戶名單</div>
@@ -2581,6 +2583,24 @@ function renderAdminClient(){
       <h2 class="serif" style="margin:0 0 4px;">${esc(state.activeClientName)}</h2>
       <div class="hint" style="margin-bottom:18px;">${state.policies.length} 張保單${(()=>{ const c=(state.clients||[]).find(x=>x.id===state.activeClientId); const a=ageFromBirthday(c&&c.birthday); return a!=null?`・生日 ${birthdayText(c.birthday)}（${a} 歲）`:'・尚未填生日'; })()}</div>
       ${msgHtml()}
+
+      ${state.coverage.length ? `
+      <div class="hero2">
+        <div class="h2-top"><div class="hs-cap">保障檢視${(()=>{ const a=ageFromBirthday(gapSubject()); return a!=null?'・'+a+' 歲':''; })()}</div><div class="hs-big">${state.policies.length} 張保單</div></div>
+        <div class="h2-rings">
+          <div class="rbox">
+            <div class="ring2">${ringSvg(gaps.medPct,'rgm')}<div class="ring-in"><div class="ring-num">${gaps.medPct}<span>%</span></div><div class="ring-cap">醫療完整度</div></div></div>
+            <div class="rt">🏥 醫療保障</div><div class="rs">涵蓋 ${gaps.medDone} / ${gaps.medTotal} 類</div>
+          </div>
+          ${gaps.lifeStatus==='na' ? '' : `
+          <div class="rbox life ${lifeItem&&lifeItem.status==='pending'?'todo':''}" id="adm-life-ring">
+            <div class="ring2">${ringSvg(gaps.lifeScore,'rgl',lifeItem&&lifeItem.status==='pending')}<div class="ring-in"><div class="ring-num" ${lifeItem&&lifeItem.status==='pending'?'style="color:#CF9420"':''}>${gaps.lifeScore}<span>%</span></div><div class="ring-cap">壽險完整度</div></div></div>
+            <div class="rt">👼🏻 壽險身價</div>
+            ${lifeItem&&lifeItem.status==='pending' ? '<div class="go">點我評估 ›</div>' : '<div class="rs">點一下看詳細 ›</div>'}
+          </div>`}
+        </div>
+      </div>
+      ` : ''}
 
       <div class="card fam-card">
         <div class="fam-head"><div class="fam-title">👨‍👩‍👧 家人關係</div><button class="btn btn-secondary btn-sm" id="fam-add">＋ 新增</button></div>
@@ -2602,9 +2622,9 @@ function renderAdminClient(){
         ${(()=>{ const g=computeGaps(state.coverage,state.policies,state.ridersByPolicy);
           const m=g.items.filter(i=>i.status==='part'||i.status==='gap'||(i.status==='pending'&&!i.have));
           const who = g.band.fromData ? `依 ${g.band.age} 歲（${GAP_BANDS[g.band.key].label}）的建議額度` : `尚未填生日，先以 ${GAP_BANDS[g.band.key].label} 的建議額度`;
-          return `<div class="section-title" style="margin-top:34px;">缺口檢視（完整度 ${g.pct}%）</div><div class="card" style="padding:16px 18px;">
+          return `<div class="section-title" style="margin-top:34px;">前・中・後 保障</div>${renderPhaseTable(state.policies, state.coverage)}<div class="section-title" style="margin-top:34px;">缺口檢視（醫療 ${g.medPct}%）</div><div class="card" style="padding:16px 18px;">
             <div class="hint" style="margin-bottom:10px;">${who}</div>
-            ${m.length ? gapRowsHtml(m) : '各類保障都有達到建議額度 🎉'}</div>`; })()}
+            ${m.length ? gapRowsHtml(m) : '各類保障都有達到建議額度 🎉'}</div>${lifeItem && lifeItem.status!=='na' ? lifeCardHtml(lifeItem, g.T).replace(/<button[^>]*id="life-contact"[^>]*>.*?<\/button>/s,'') : ''}`; })()}
         <div class="section-title" style="margin-top:34px;">保障總和（全部保單加總）</div>
         ${renderCoverageTotal(state.coverage)}
       ` : ''}
@@ -2618,6 +2638,9 @@ function renderAdminClient(){
   };
   document.getElementById('add-policy').onclick = ()=>openPolicyForm(null);
   document.getElementById('fam-add').onclick = openAddFamilyModal;
+  const alr=document.getElementById('adm-life-ring'); if(alr) alr.onclick=()=>{ const c=document.getElementById('life-card'); if(c) c.scrollIntoView({behavior:'smooth',block:'start'}); };
+  app.querySelectorAll('[data-lq]').forEach(el=>el.onclick=()=>{ const a=lifeAnswers()||{}; const k=el.dataset.lq, v=el.dataset.v; a[k]=(k==='fam'||k==='role')?v:parseInt(v,10); lifeSave(a); render(); });
+  const alReset=document.getElementById('life-reset'); if(alReset) alReset.onclick=()=>{ lifeSave({}); render(); };
   app.querySelectorAll('[data-fam-del]').forEach(el=>el.onclick=async()=>{
     if(el.dataset.confirm!=='1'){ el.dataset.confirm='1'; el.textContent='確定移除？'; el.classList.add('sure'); setTimeout(()=>{ if(el.isConnected){ el.dataset.confirm=''; el.textContent='✕'; el.classList.remove('sure'); } },3000); return; }
     await sb.from('ins_family_links').delete().eq('id', el.dataset.famDel);
