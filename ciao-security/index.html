@@ -2582,7 +2582,8 @@ function openAddClientModal(){
 
 function showInviteCode(client){
   const url = location.origin + location.pathname;
-  const msg = `【${client.name}】你的保障帳戶\n網址：${url}\n\n第一次登入：輸入手機號碼 → 生日月日 4 碼（例如 2 月 29 日就是 0229）→ 邀請碼 ${client.invite_code}\n\n📲 加入主畫面（像 App 一樣打開）\n① 用 Safari 開啟上面的網址\n② 點下方中間的「分享」按鈕（方框加向上箭頭）\n③ 往下滑，點「加入主畫面」\n④ 點右上角「新增」，桌面就會出現圖示\n（Android：Chrome 右上角 ⋮ →「加到主畫面」）`;
+  const LN='━━━━━━━━━━━━━━';
+  const msg = ['✨好消息✨','現在可以用手機查看自己的保障囉！','這是我為你送上的禮物','只要透過手機隨時查看自己的保障內容','讓自己的保障一目了然！',LN,'🔔 【你的專屬保障帳戶】','🔗 專屬登入網址：',url,LN,'🔐 第一次登入，這樣操作：','① 輸入自己的手機號碼','② 輸入生日月日 4 碼','（例如：2 月 29 日，輸入 0229）','③ 輸入專屬邀請碼：',client.invite_code,LN,'','📲 建議加入手機主畫面，以後查詢更方便！','（iPhone 使用者）','1. 使用 Safari 開啟專屬網址','2. 點選下方「分享」圖示','3. 往下找到「加入主畫面」','4. 點選右上角「新增」','','（Android 使用者）','1. 使用 Chrome 開啟專屬網址','2. 點選右上角「⋮」','3. 選擇「加到主畫面」',LN,'','❤️ 小提醒：','建議花一點時間登入看看自己的保障內容','了解目前有哪些保障、保單是否完整。','','畢竟，買了保險是一回事','真正了解自己擁有哪些保障才是更重要的事！','有任何操作問題，都可以直接找我'].join('\n');
   renderModal(`
     <div class="modal-title">${esc(client.name)}・邀請碼已建立</div>
     <div class="invite-box">
