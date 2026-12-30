@@ -856,6 +856,7 @@ body.cv .hero2 .hs-btns{display:flex;gap:10px;margin-top:12px;padding:0 4px;}
 body.cv .hero2 .hs-btns .mini-btn{flex:1;}
   .pt-tbl tr.pt-sub td{font-size:12px;font-weight:700;letter-spacing:.12em;padding:7px 14px;text-align:left;color:#6b6450;background:rgba(255,255,255,.45);border-top:1px dashed rgba(0,0,0,.12);}
   .pt-tbl th small.pt-note{display:block;font-size:10.5px;font-weight:400;color:#8a8470;margin-top:2px;}
+  .pt-tbl tr.pt-red th, .pt-tbl tr.pt-red td, .pt-tbl tr.pt-red .pt-v{color:#C0392B !important;font-weight:700;}
 </style>
 </head>
 <body>
@@ -1764,7 +1765,7 @@ const MID_DEFS = [
   ['防癌類', /^癌症住院補貼/, '癌症住院補貼', ''],
   ['防癌類', /^癌症手術/, '癌症手術', ''],
   ['防癌類', /^癌症門診/, '癌症門診', ''],
-  ['意外類', /^意外醫療/, '意外實支', ''],
+  ['意外類', /^意外醫療/, '意外實支額度', ''],
   ['意外類', /^意外住院/, '意外住院', ''],
   ['意外類', /^骨折/, '骨折醫療', '']
 ];
@@ -1774,6 +1775,17 @@ function midInfo(label){
   if(i>=0) return { grp:MID_DEFS[i][0], idx:i, disp:MID_DEFS[i][2], note:MID_DEFS[i][3] };
   const grp = /癌/.test(label)?'防癌類':/意外|骨折/.test(label)?'意外類':'醫療類';
   return { grp, idx:100+covRank(label), disp:label, note:'' };
+}
+// 「後」的細項：失能類在前，身價（身故）在後
+const POST_DEFS = [
+  ['', /^疾病失能金/], ['', /^疾病失能扶助金/], ['', /^意外失能金/], ['', /^意外失能扶助金/],
+  ['', /失能|長照|扶助/],
+  ['身價', /^疾病身故/], ['身價', /^意外身故/], ['身價', /^癌症身故/]
+];
+function postInfo(label){
+  const i = POST_DEFS.findIndex(d=>d[1].test(label));
+  if(i>=0) return { grp:POST_DEFS[i][0], idx:i };
+  return { grp: /身故/.test(label)?'身價':'', idx:100+covRank(label) };
 }
 function renderPhaseTable(policies, coverage){
   if(!coverage.length) return `<div class="empty">目前還沒有保障資料<br>請聯絡您的業務協助建檔</div>`;
@@ -1799,12 +1811,13 @@ function renderPhaseTable(policies, coverage){
   const body = PHASES.map(ph=>{
     let rows = labels.filter(l=>phaseOfCategory(l)===ph.k);
     if(!rows.length) return '';
-    const isMid = ph.k==='中';
+    const isMid = ph.k==='中', isPost = ph.k==='後';
     if(isMid) rows = rows.slice().sort((x,y)=>midInfo(x).idx-midInfo(y).idx);
+    if(isPost) rows = rows.slice().sort((x,y)=>{ const a=postInfo(x), b=postInfo(y); return (a.grp==='身價')-(b.grp==='身價') || a.idx-b.idx; });
     let lastGrp = '';
     const thOf = l => { const nt = isMid ? midInfo(l).note : ''; return `<th>${esc(l)}${nt?`<small class="pt-note">${esc(nt)}</small>`:''}</th>`; };
     return `<tr class="pt-ph ${ph.cls}"><td colspan="${n}"><b>${ph.k}</b><span>${esc(ph.title)}</span></td></tr>`
-      + rows.map(l=>{ let sub=''; if(isMid){ const g=midInfo(l).grp; if(g!==lastGrp){ lastGrp=g; sub=`<tr class="pt-sub ${ph.cls}"><td colspan="${n}">${g}</td></tr>`; } } return sub+`<tr class="${ph.cls}">${thOf(l)}${cols.map(c=>`<td>${cell(per[c][l])}</td>`).join('')}<td class="pt-tot">${cell(total[l])}</td></tr>`; }).join('');
+      + rows.map(l=>{ let sub=''; if(isMid){ const g=midInfo(l).grp; if(g!==lastGrp){ lastGrp=g; sub=`<tr class="pt-sub ${ph.cls}"><td colspan="${n}">${g}</td></tr>`; } } else if(isPost){ const g=postInfo(l).grp; if(g==='身價' && lastGrp!=='身價'){ lastGrp=g; sub=`<tr class="pt-sub ${ph.cls}"><td colspan="${n}">身價</td></tr>`; } } return sub+`<tr class="${ph.cls}${/^(醫療實支額度|意外實支額度)$/.test(l)?' pt-red':''}">${thOf(l)}${cols.map(c=>`<td>${cell(per[c][l])}</td>`).join('')}<td class="pt-tot">${cell(total[l])}</td></tr>`; }).join('');
   }).join('');
   return `<div class="pt-legend">${PHASES.map(ph=>`<div class="pt-lg ${ph.cls}"><b>${ph.k}</b><span>${esc(ph.title)}</span><small>${esc(ph.desc)}</small></div>`).join('')}</div>
     <div class="pt-scroll"><table class="pt-tbl"><thead><tr><th>給付項目</th>${cols.map(c=>`<th>${esc(c==='其他'?'規劃表':c.replace(/人壽$/,'').replace(/保險$/,''))}</th>`).join('')}<th class="pt-tot">合計</th></tr></thead><tbody>${body}</tbody></table></div>
