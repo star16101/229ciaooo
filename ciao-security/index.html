@@ -854,6 +854,8 @@ body.cv .rbox .rs{font-size:11.5px;color:#9A7A12;margin-top:3px;}
 body.cv .rbox .go{display:inline-block;margin-top:7px;background:#EBC24D;color:#fff;border-radius:999px;font-size:12px;padding:5px 12px;}
 body.cv .hero2 .hs-btns{display:flex;gap:10px;margin-top:12px;padding:0 4px;}
 body.cv .hero2 .hs-btns .mini-btn{flex:1;}
+  .pt-tbl tr.pt-sub td{font-size:12px;font-weight:700;letter-spacing:.12em;padding:7px 14px;text-align:left;color:#6b6450;background:rgba(255,255,255,.45);border-top:1px dashed rgba(0,0,0,.12);}
+  .pt-tbl th small.pt-note{display:block;font-size:10.5px;font-weight:400;color:#8a8470;margin-top:2px;}
 </style>
 </head>
 <body>
@@ -1747,6 +1749,32 @@ function phaseOfCategory(label){
   if(/身故|失能|長照|扶助/.test(t)) return '後';
   return '中';
 }
+// 「中」的細項：照業務指定的順序與分類
+const MID_DEFS = [
+  ['醫療類', /^醫療實支額度$/, '醫療實支額度', ''],
+  ['醫療類', /^自負額額度$/, '自負額額度', '實支用完後啟動'],
+  ['醫療類', /^病房費[（(]實支/, '住院(實支)', ''],
+  ['醫療類', /^門診手術雜費/, '門診手術(實支)', ''],
+  ['醫療類', /^病房費/, '住院(定額)', ''],
+  ['醫療類', /^住院手術/, '住院手術', '看手術大小'],
+  ['醫療類', /^門診手術/, '門診手術', '看手術大小'],
+  ['醫療類', /^住院特定手術/, '住院特定手術', ''],
+  ['醫療類', /^門診特定手術/, '門診特定手術', ''],
+  ['防癌類', /^癌症住院(?!補貼)/, '癌症住院', ''],
+  ['防癌類', /^癌症住院補貼/, '癌症住院補貼', ''],
+  ['防癌類', /^癌症手術/, '癌症手術', ''],
+  ['防癌類', /^癌症門診/, '癌症門診', ''],
+  ['意外類', /^意外醫療/, '意外實支', ''],
+  ['意外類', /^意外住院/, '意外住院', ''],
+  ['意外類', /^骨折/, '骨折醫療', '']
+];
+function midInfo(label){
+  let i = MID_DEFS.findIndex(d=>d[2]===label);
+  if(i<0) i = MID_DEFS.findIndex(d=>d[1].test(label));
+  if(i>=0) return { grp:MID_DEFS[i][0], idx:i, disp:MID_DEFS[i][2], note:MID_DEFS[i][3] };
+  const grp = /癌/.test(label)?'防癌類':/意外|骨折/.test(label)?'意外類':'醫療類';
+  return { grp, idx:100+covRank(label), disp:label, note:'' };
+}
 function renderPhaseTable(policies, coverage){
   if(!coverage.length) return `<div class="empty">目前還沒有保障資料<br>請聯絡您的業務協助建檔</div>`;
   const insOf = {}; policies.forEach(p=>{ insOf[p.id] = p.insurer || '其他'; });
@@ -1754,10 +1782,11 @@ function renderPhaseTable(policies, coverage){
   const colOf = c => insOf[c.policy_id] || '其他';
   const cols = [...insurers, ...(insurers.includes('其他')?[]:['其他'])].filter(n=>coverage.some(c=>colOf(c)===n));
   const build = rows=>{
-    const prepared = rows.map(c=>({ category: covCleanLabel(c.category), content: String(c.content||'').trim(), _orig:c.category, phase:'', subgroup:'' }));
+    const dispOf = c => { let l=covCleanLabel(c.category); if(/^住院雜費/.test(l)) l = /自負額/.test(String(c.source||'')) ? '自負額額度' : '醫療實支額度'; return midInfo(l).disp; };
+    const prepared = rows.map(c=>({ category: dispOf(c), content: String(c.content||'').trim(), _orig:c.category, phase:'', subgroup:'' }));
     const merged = mergeSameCategory(prepared).map(m=>({...m, content: covFormatWan(m.content)}));
     const orig = {}; prepared.forEach(p=>{ if(!orig[p.category]) orig[p.category]=p._orig; });
-    const rc = {}; rows.forEach(c=>{ const m=String(c.source||'').match(/[(（](正本|副本)[)）]\s*$/); if(m){ const k=covCleanLabel(c.category); (rc[k] ||= new Set()).add(m[1]); } });
+    const rc = {}; rows.forEach(c=>{ const m=String(c.source||'').match(/[(（](正本|副本)[)）]\s*$/); if(m){ const k=dispOf(c); (rc[k] ||= new Set()).add(m[1]); } });
     const out = {};
     merged.forEach(m=>{ out[m.category] = { text: covValueText(orig[m.category]||m.category, m.content), rc: rc[m.category]?[...rc[m.category]]:[] }; });
     return out;
@@ -1768,10 +1797,14 @@ function renderPhaseTable(policies, coverage){
   const cell = v => v ? `<span class="pt-v">${esc(v.text)}</span>${v.rc.length?`<small class="pt-rc">${[...v.rc].sort((a,b)=>a==='正本'?-1:b==='正本'?1:0).join('/')}</small>`:''}` : `<span class="pt-none">—</span>`;
   const n = cols.length + 2;
   const body = PHASES.map(ph=>{
-    const rows = labels.filter(l=>phaseOfCategory(l)===ph.k);
+    let rows = labels.filter(l=>phaseOfCategory(l)===ph.k);
     if(!rows.length) return '';
+    const isMid = ph.k==='中';
+    if(isMid) rows = rows.slice().sort((x,y)=>midInfo(x).idx-midInfo(y).idx);
+    let lastGrp = '';
+    const thOf = l => { const nt = isMid ? midInfo(l).note : ''; return `<th>${esc(l)}${nt?`<small class="pt-note">${esc(nt)}</small>`:''}</th>`; };
     return `<tr class="pt-ph ${ph.cls}"><td colspan="${n}"><b>${ph.k}</b><span>${esc(ph.title)}</span></td></tr>`
-      + rows.map(l=>`<tr class="${ph.cls}"><th>${esc(l)}</th>${cols.map(c=>`<td>${cell(per[c][l])}</td>`).join('')}<td class="pt-tot">${cell(total[l])}</td></tr>`).join('');
+      + rows.map(l=>{ let sub=''; if(isMid){ const g=midInfo(l).grp; if(g!==lastGrp){ lastGrp=g; sub=`<tr class="pt-sub ${ph.cls}"><td colspan="${n}">${g}</td></tr>`; } } return sub+`<tr class="${ph.cls}">${thOf(l)}${cols.map(c=>`<td>${cell(per[c][l])}</td>`).join('')}<td class="pt-tot">${cell(total[l])}</td></tr>`; }).join('');
   }).join('');
   return `<div class="pt-legend">${PHASES.map(ph=>`<div class="pt-lg ${ph.cls}"><b>${ph.k}</b><span>${esc(ph.title)}</span><small>${esc(ph.desc)}</small></div>`).join('')}</div>
     <div class="pt-scroll"><table class="pt-tbl"><thead><tr><th>給付項目</th>${cols.map(c=>`<th>${esc(c==='其他'?'規劃表':c.replace(/人壽$/,'').replace(/保險$/,''))}</th>`).join('')}<th class="pt-tot">合計</th></tr></thead><tbody>${body}</tbody></table></div>
